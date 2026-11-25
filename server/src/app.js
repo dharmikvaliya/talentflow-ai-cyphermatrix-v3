@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import healthRoutes from './routes/health.routes.js';
 import candidatesRoutes from './routes/candidates.routes.js';
 import runsRoutes from './routes/runs.routes.js';
+import trialRoutes from './routes/trial.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,7 +15,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-// Trust first proxy hop in production (Render reverse proxy)
+// Trust first proxy hop in production (Render / Cloud reverse proxy)
 if (process.env.NODE_ENV === 'production') {
   app.set('trust proxy', 1);
 }
@@ -33,8 +34,10 @@ export function getAllowedOrigins() {
 
   const defaults = [
     'https://talentflow-ai-cyphermatrix.vercel.app',
+    'https://talentflow-ai-cyphermatrix-v3.vercel.app',
     'http://localhost:5173',
-    'http://127.0.0.1:5173'
+    'http://127.0.0.1:5173',
+    'http://localhost:3000'
   ];
 
   return Array.from(new Set([...defaults, ...envOrigins]));
@@ -43,7 +46,6 @@ export function getAllowedOrigins() {
 app.use(cors({
   origin: (origin, callback) => {
     const allowed = getAllowedOrigins();
-    // Allow requests with no origin (e.g. mobile apps, curl, postman) or matching origin in allowedOrigins list
     if (!origin || allowed.includes(origin) || origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1')) {
       return callback(null, true);
     }
@@ -54,8 +56,8 @@ app.use(cors({
 
 // Rate Limiter
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // Limit each IP to 200 requests per windowMs
+  windowMs: 15 * 60 * 1000,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -75,6 +77,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/api', healthRoutes);
 app.use('/api/candidates', candidatesRoutes);
 app.use('/api/runs', runsRoutes);
+app.use('/api/trial', trialRoutes);
 
 // Fallback 404 for API routes
 app.use('/api/*', (req, res) => {

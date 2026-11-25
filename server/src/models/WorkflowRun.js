@@ -14,6 +14,11 @@ const stageTraceSchema = new mongoose.Schema({
     enum: ['pending', 'running', 'success', 'failed', 'skipped'],
     default: 'pending'
   },
+  branch: {
+    type: String,
+    enum: ['root', 'parallel_analysis_a', 'parallel_analysis_b', 'parallel_analysis_c', 'barrier_scoring', 'downstream_questions', 'downstream_recommendation', 'report_assembler'],
+    default: 'root'
+  },
   startedAt: {
     type: Date,
     default: null
@@ -69,9 +74,18 @@ const workflowRunSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     required: true
   },
+  resumeVersionId: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
   jobDescription: {
     type: String,
     required: true
+  },
+  executionMode: {
+    type: String,
+    enum: ['parallel_dag', 'sequential_fallback'],
+    default: 'parallel_dag'
   },
   status: {
     type: String,
@@ -88,6 +102,19 @@ const workflowRunSchema = new mongoose.Schema({
   },
   finalReport: {
     type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
+  isTrial: {
+    type: Boolean,
+    default: false
+  },
+  recruiterNotes: {
+    type: String,
+    default: null
+  },
+  humanReviewDecision: {
+    type: String,
+    enum: [null, 'approved', 'rejected', 'escalated'],
     default: null
   }
 }, {

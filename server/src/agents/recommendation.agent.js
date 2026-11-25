@@ -65,7 +65,7 @@ ALIGNMENT RULES:
  * Code guardrail enforcing mathematical consistency between score and recommendation.
  * Prevents LLM hallucination from overriding objective scoring facts.
  */
-function enforceScoreGuardrail(recommendationData, totalScore, profile = {}, integritySummary = null) {
+export function enforceScoreGuardrail(recommendationData, totalScore, profile = {}, integritySummary = null) {
   let adjustedRecommendation = recommendationData.recommendation;
   let adjustedConfidence = recommendationData.confidence;
   let reasonSuffix = '';

@@ -14,14 +14,29 @@ import { resumeIntegrityOutputSchema } from '../validators/agentSchemas.js';
 export const memoryWorkflowRuns = new Map();
 
 export const STAGES_CONFIG = [
-  { key: 'resumeParser', name: 'Resume Parser Agent', agent: resumeParserAgent },
-  { key: 'skillsAnalysis', name: 'Skills Analysis Agent', agent: skillsAnalysisAgent },
-  { key: 'resumeIntegrity', name: 'Resume Integrity Engine', isCode: true },
-  { key: 'scoring', name: 'Candidate Scoring Engine', agent: scoringAgent },
-  { key: 'interviewQuestions', name: 'Interview Question Agent', agent: interviewQuestionsAgent },
-  { key: 'recommendation', name: 'Hiring Recommendation Agent', agent: recommendationAgent },
-  { key: 'report', name: 'Final Report Assembler', isCode: true }
+  { key: 'resumeParser', name: 'Resume Parser Agent', agent: resumeParserAgent, branch: 'root' },
+  { key: 'skillsAnalysis', name: 'Skills Analysis Agent', agent: skillsAnalysisAgent, branch: 'parallel_analysis_a' },
+  { key: 'resumeIntegrity', name: 'Resume Integrity Engine', isCode: true, branch: 'parallel_analysis_b' },
+  { key: 'scoring', name: 'Candidate Scoring Engine', agent: scoringAgent, branch: 'barrier_scoring' },
+  { key: 'interviewQuestions', name: 'Interview Question Agent', agent: interviewQuestionsAgent, branch: 'downstream_questions' },
+  { key: 'recommendation', name: 'Hiring Recommendation Agent', agent: recommendationAgent, branch: 'downstream_recommendation' },
+  { key: 'report', name: 'Final Report Assembler', isCode: true, branch: 'report_assembler' }
 ];
+
+/**
+ * Timeout wrapper for promise execution
+ */
+export function withTimeout(promise, timeoutMs = 60000, stageName = 'Stage') {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`${stageName} timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+      if (typeof timer.unref === 'function') timer.unref();
+    })
+  ]);
+}
 
 /**
  * Persists the current workflow run state to MongoDB and in-memory fallback.
@@ -53,10 +68,18 @@ export async function getRunById(runId) {
 /**
  * Creates a new WorkflowRun record and initializes all stages to pending.
  */
-export async function initializeWorkflowRun({ candidateId, jobDescription, provider = null, model = null }) {
+export async function initializeWorkflowRun({
+  candidateId,
+  jobDescription,
+  provider = null,
+  model = null,
+  resumeVersionId = null,
+  isTrial = false
+}) {
   const initialStages = STAGES_CONFIG.map(st => ({
     key: st.key,
     name: st.name,
+    branch: st.branch,
     status: 'pending',
     startedAt: null,
     endedAt: null,
@@ -76,26 +99,32 @@ export async function initializeWorkflowRun({ candidateId, jobDescription, provi
   if (isDbConnected) {
     run = await WorkflowRun.create({
       candidateId,
+      resumeVersionId,
       provider: provider || null,
       model: model || null,
       jobDescription,
+      executionMode: 'parallel_dag',
       status: 'pending',
       stages: initialStages,
       resumeIntegrity: null,
-      finalReport: null
+      finalReport: null,
+      isTrial
     });
   } else {
     const id = `mem_run_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     run = {
       _id: id,
       candidateId,
+      resumeVersionId,
       provider: provider || null,
       model: model || null,
       jobDescription,
+      executionMode: 'parallel_dag',
       status: 'pending',
       stages: initialStages,
       resumeIntegrity: null,
       finalReport: null,
+      isTrial,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -106,7 +135,7 @@ export async function initializeWorkflowRun({ candidateId, jobDescription, provi
 }
 
 /**
- * Executes a single stage within the pipeline with tracing, duration timing, and state storage.
+ * Executes a single stage within the pipeline with duration timing, timeout, and trace persistence.
  */
 async function executeStage({ stageConfig, state, stageIndex, run }) {
   const stageTrace = run.stages[stageIndex];
@@ -117,23 +146,32 @@ async function executeStage({ stageConfig, state, stageIndex, run }) {
   const startTime = Date.now();
   let retriesCount = 0;
   let fallbackUsed = false;
+  const timeoutMs = parseInt(process.env.STAGE_TIMEOUT_MS || '60000', 10);
 
   try {
     let output = null;
 
     if (stageConfig.key === 'resumeParser') {
       stageTrace.inputSummary = `Raw text: ${state.rawText.length} characters`;
-      output = await stageConfig.agent.run({ rawText: state.rawText, provider: state.provider, model: state.model });
+      output = await withTimeout(
+        stageConfig.agent.run({ rawText: state.rawText, provider: state.provider, model: state.model }),
+        timeoutMs,
+        'Resume Parser Agent'
+      );
       state.outputs.parser = output;
     } else if (stageConfig.key === 'skillsAnalysis') {
       stageTrace.inputSummary = `Profile: ${state.outputs.parser.name} | Target JD (${state.jobDescription.length} chars):\n${state.jobDescription}`;
-      output = await stageConfig.agent.run({
-        profile: state.outputs.parser,
-        jobDescription: state.jobDescription,
-        rawText: state.rawText,
-        provider: state.provider,
-        model: state.model
-      });
+      output = await withTimeout(
+        stageConfig.agent.run({
+          profile: state.outputs.parser,
+          jobDescription: state.jobDescription,
+          rawText: state.rawText,
+          provider: state.provider,
+          model: state.model
+        }),
+        timeoutMs,
+        'Skills Analysis Agent'
+      );
       state.outputs.skills = output;
     } else if (stageConfig.key === 'resumeIntegrity') {
       stageTrace.inputSummary = `Raw text: ${state.rawText?.length || 0} chars | Skills: ${state.outputs.skills?.skills?.length || 0} | Req Matches: ${state.outputs.skills?.requirementMatches?.length || 0}`;
@@ -148,8 +186,6 @@ async function executeStage({ stageConfig, state, stageIndex, run }) {
       } catch (err) {
         console.warn('[Workflow] Resume Integrity Analysis failed; activating safe fallback:', err.message);
         output = {
-          // An unavailable analysis cannot support a low-risk conclusion.
-          // Use the neutral review tier and require a human assessment.
           riskLevel: 'medium',
           confidence: 0,
           reviewRequired: true,
@@ -183,27 +219,35 @@ async function executeStage({ stageConfig, state, stageIndex, run }) {
       run.resumeIntegrity = output;
     } else if (stageConfig.key === 'scoring') {
       stageTrace.inputSummary = `Requirement matches: ${state.outputs.skills.requirementMatches.length} items | Target JD: ${state.jobDescription.length} chars`;
-      output = await stageConfig.agent.run({
-        profile: state.outputs.parser,
-        skillsAnalysis: state.outputs.skills,
-        jobDescription: state.jobDescription,
-        provider: state.provider,
-        model: state.model
-      });
+      output = await withTimeout(
+        stageConfig.agent.run({
+          profile: state.outputs.parser,
+          skillsAnalysis: state.outputs.skills,
+          jobDescription: state.jobDescription,
+          provider: state.provider,
+          model: state.model
+        }),
+        timeoutMs,
+        'Scoring Agent'
+      );
       state.outputs.scoring = output;
     } else if (stageConfig.key === 'interviewQuestions') {
       const hasIntegrityRisk = state.outputs.integrity && (state.outputs.integrity.riskLevel !== 'low' || state.outputs.integrity.reviewRequired);
       stageTrace.inputSummary = `Score: ${state.outputs.scoring.totalScore}, Strengths: ${state.outputs.scoring.strengths.length}, Gaps: ${state.outputs.scoring.gaps.length}`;
-      output = await stageConfig.agent.run({
-        profile: state.outputs.parser,
-        skillsAnalysis: state.outputs.skills,
-        strengths: state.outputs.scoring.strengths,
-        gaps: state.outputs.scoring.gaps,
-        integrityFindings: hasIntegrityRisk ? state.outputs.integrity : null,
-        jobDescription: state.jobDescription,
-        provider: state.provider,
-        model: state.model
-      });
+      output = await withTimeout(
+        stageConfig.agent.run({
+          profile: state.outputs.parser,
+          skillsAnalysis: state.outputs.skills,
+          strengths: state.outputs.scoring.strengths,
+          gaps: state.outputs.scoring.gaps,
+          integrityFindings: hasIntegrityRisk ? state.outputs.integrity : null,
+          jobDescription: state.jobDescription,
+          provider: state.provider,
+          model: state.model
+        }),
+        timeoutMs,
+        'Interview Questions Agent'
+      );
       state.outputs.questions = output;
     } else if (stageConfig.key === 'recommendation') {
       const integritySummary = state.outputs.integrity ? {
@@ -215,16 +259,20 @@ async function executeStage({ stageConfig, state, stageIndex, run }) {
         flagCodes: (state.outputs.integrity.flags || []).map(f => f.code)
       } : null;
       stageTrace.inputSummary = `Total score: ${state.outputs.scoring.totalScore}/100, Technical questions: ${state.outputs.questions.technical.length}`;
-      output = await stageConfig.agent.run({
-        profile: state.outputs.parser,
-        skillsAnalysis: state.outputs.skills,
-        scoring: state.outputs.scoring,
-        interviewQuestions: state.outputs.questions,
-        integritySummary,
-        jobDescription: state.jobDescription,
-        provider: state.provider,
-        model: state.model
-      });
+      output = await withTimeout(
+        stageConfig.agent.run({
+          profile: state.outputs.parser,
+          skillsAnalysis: state.outputs.skills,
+          scoring: state.outputs.scoring,
+          interviewQuestions: state.outputs.questions,
+          integritySummary,
+          jobDescription: state.jobDescription,
+          provider: state.provider,
+          model: state.model
+        }),
+        timeoutMs,
+        'Recommendation Agent'
+      );
       state.outputs.recommendation = output;
     } else if (stageConfig.key === 'report') {
       stageTrace.inputSummary = 'Aggregating all validated stage outputs into final report';
@@ -304,13 +352,18 @@ async function executeStage({ stageConfig, state, stageIndex, run }) {
 }
 
 /**
- * Main Orchestrator: Runs the recruitment workflow sequentially.
+ * Main Orchestrator: Runs the recruitment workflow using a Parallel DAG.
+ * Stages 2A (Skills Analysis) and 2B (Resume Integrity) execute concurrently
+ * once Stage 1 (Resume Parser) finishes.
  *
  * @param {Object} params
  * @param {string} params.runId - Target run ID
  * @param {string} params.rawText - Candidate raw text
  * @param {string} params.jobDescription - Target JD
  * @param {number} [params.startFromStageIndex=0] - For retrying a specific stage
+ * @param {string} [params.provider=null]
+ * @param {string} [params.model=null]
+ * @param {string} [params.executionMode=null]
  */
 export async function executeRecruitmentWorkflow({
   runId,
@@ -318,7 +371,8 @@ export async function executeRecruitmentWorkflow({
   jobDescription,
   startFromStageIndex = 0,
   provider = null,
-  model = null
+  model = null,
+  executionMode = null
 }) {
   const run = await getRunById(runId);
   if (!run) {
@@ -330,6 +384,8 @@ export async function executeRecruitmentWorkflow({
   if (effectiveProvider && !run.provider) run.provider = effectiveProvider;
   if (effectiveModel && !run.model) run.model = effectiveModel;
 
+  const isParallelEnabled = process.env.PARALLEL_EXECUTION_ENABLED !== 'false' && executionMode !== 'sequential_fallback';
+  run.executionMode = isParallelEnabled ? 'parallel_dag' : 'sequential_fallback';
   run.status = 'running';
   await persistWorkflowRun(run);
 
@@ -352,25 +408,80 @@ export async function executeRecruitmentWorkflow({
     }
   };
 
-  for (let i = startFromStageIndex; i < STAGES_CONFIG.length; i++) {
-    const stageConfig = STAGES_CONFIG[i];
-    const result = await executeStage({ stageConfig, state, stageIndex: i, run });
+  // Helper to skip subsequent stages upon upstream failure
+  const markSkippedFrom = async (fromIndex, failedStageName) => {
+    for (let j = fromIndex; j < STAGES_CONFIG.length; j++) {
+      run.stages[j].status = 'skipped';
+      run.stages[j].error = `Skipped due to upstream failure at stage "${failedStageName}"`;
+    }
+    run.status = 'failed';
+    await persistWorkflowRun(run);
+  };
 
-    if (!result.success) {
-      // Mark all subsequent stages as skipped
-      for (let j = i + 1; j < STAGES_CONFIG.length; j++) {
-        run.stages[j].status = 'skipped';
-        run.stages[j].error = `Skipped due to upstream failure at stage "${stageConfig.name}"`;
+  // Execution Branch: Parallel DAG vs Sequential
+  if (isParallelEnabled && startFromStageIndex <= 1) {
+    // --- STAGE 1: RESUME PARSER (Root) ---
+    if (startFromStageIndex === 0) {
+      const parserConfig = STAGES_CONFIG[0];
+      const parserResult = await executeStage({ stageConfig: parserConfig, state, stageIndex: 0, run });
+      if (!parserResult.success) {
+        await markSkippedFrom(1, parserConfig.name);
+        return run;
       }
-      run.status = 'failed';
-      await persistWorkflowRun(run);
+    }
+
+    // --- PARALLEL PHASE: STAGE 2A (Skills) + STAGE 2B (Integrity) ---
+    console.log(`[Workflow DAG] Launching concurrent branches: Stage 2A (Skills) & Stage 2B (Integrity)...`);
+    const skillsConfig = STAGES_CONFIG[1];
+    const integrityConfig = STAGES_CONFIG[2];
+
+    const [skillsOutcome, integrityOutcome] = await Promise.allSettled([
+      executeStage({ stageConfig: skillsConfig, state, stageIndex: 1, run }),
+      executeStage({ stageConfig: integrityConfig, state, stageIndex: 2, run })
+    ]);
+
+    const skillsSuccess = skillsOutcome.status === 'fulfilled' && skillsOutcome.value?.success;
+    const integritySuccess = integrityOutcome.status === 'fulfilled' && integrityOutcome.value?.success;
+
+    if (!skillsSuccess) {
+      await markSkippedFrom(3, skillsConfig.name);
       return run;
+    }
+
+    // Post-merge refinement: if skills produced requirementMatches and integrity ran concurrently,
+    // ensure requirementMatches are safely linked without mutating independent integrity metrics
+    if (state.outputs.skills?.requirementMatches && state.outputs.integrity) {
+      if (!state.outputs.integrity.requirementMatches) {
+        state.outputs.integrity.requirementMatches = state.outputs.skills.requirementMatches;
+      }
+    }
+
+    // --- SEQUENTIAL DOWNSTREAM: STAGES 3 TO 6 (Scoring, Questions, Recommendation, Report) ---
+    for (let i = 3; i < STAGES_CONFIG.length; i++) {
+      const stageConfig = STAGES_CONFIG[i];
+      const result = await executeStage({ stageConfig, state, stageIndex: i, run });
+
+      if (!result.success) {
+        await markSkippedFrom(i + 1, stageConfig.name);
+        return run;
+      }
+    }
+  } else {
+    // Sequential execution (for fallback or retries starting from stage >= 2)
+    for (let i = startFromStageIndex; i < STAGES_CONFIG.length; i++) {
+      const stageConfig = STAGES_CONFIG[i];
+      const result = await executeStage({ stageConfig, state, stageIndex: i, run });
+
+      if (!result.success) {
+        await markSkippedFrom(i + 1, stageConfig.name);
+        return run;
+      }
     }
   }
 
   run.status = 'completed';
   await persistWorkflowRun(run);
-  console.log(`[Workflow] Run ${runId} completed successfully!`);
+  console.log(`[Workflow DAG] Run ${runId} completed successfully! Mode: ${run.executionMode}`);
   return run;
 }
 
@@ -424,3 +535,14 @@ export async function retryWorkflowStageById(runId, stageKey) {
 
   return run;
 }
+
+export default {
+  STAGES_CONFIG,
+  memoryWorkflowRuns,
+  initializeWorkflowRun,
+  executeRecruitmentWorkflow,
+  retryWorkflowStageById,
+  getRunById,
+  persistWorkflowRun,
+  withTimeout
+};

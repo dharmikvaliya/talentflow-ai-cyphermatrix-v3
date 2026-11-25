@@ -1,6 +1,47 @@
 import mongoose from 'mongoose';
 
 const candidateSchema = new mongoose.Schema({
+  // Canonical Identity
+  candidateCode: {
+    type: String,
+    default: () => `CAN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
+  },
+  primaryEmail: {
+    type: String,
+    sparse: true,
+    index: true,
+    default: null
+  },
+  fullName: {
+    type: String,
+    default: null
+  },
+  phone: {
+    type: String,
+    default: null
+  },
+  totalVersions: {
+    type: Number,
+    default: 1
+  },
+  activeVersionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ResumeVersion',
+    default: null
+  },
+  tags: {
+    type: [String],
+    default: []
+  },
+  notes: [
+    {
+      author: { type: String, default: 'Recruiter' },
+      content: { type: String, required: true },
+      createdAt: { type: Date, default: Date.now }
+    }
+  ],
+
+  // Backward compatibility fields with V2 (representing active version snapshot)
   fileName: {
     type: String,
     required: true
