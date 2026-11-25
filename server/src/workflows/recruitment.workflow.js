@@ -379,10 +379,10 @@ export async function executeRecruitmentWorkflow({
     throw new Error(`Workflow run ${runId} not found`);
   }
 
-  const effectiveProvider = provider || run.provider || null;
-  const effectiveModel = model || run.model || null;
-  if (effectiveProvider && !run.provider) run.provider = effectiveProvider;
-  if (effectiveModel && !run.model) run.model = effectiveModel;
+  const effectiveProvider = (typeof provider === 'string' && provider) || (typeof run.provider === 'string' && run.provider) || null;
+  const effectiveModel = (typeof model === 'string' && model) || (typeof run.model === 'string' && run.model) || null;
+  if (effectiveProvider && typeof run.provider !== 'string') run.provider = effectiveProvider;
+  if (effectiveModel && typeof run.model !== 'string') run.model = effectiveModel;
 
   const isParallelEnabled = process.env.PARALLEL_EXECUTION_ENABLED !== 'false' && executionMode !== 'sequential_fallback';
   run.executionMode = isParallelEnabled ? 'parallel_dag' : 'sequential_fallback';

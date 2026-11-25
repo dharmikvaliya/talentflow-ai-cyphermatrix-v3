@@ -8,6 +8,10 @@ import healthRoutes from './routes/health.routes.js';
 import candidatesRoutes from './routes/candidates.routes.js';
 import runsRoutes from './routes/runs.routes.js';
 import trialRoutes from './routes/trial.routes.js';
+import authRoutes from './routes/auth.routes.js';
+import jobsRoutes from './routes/jobs.routes.js';
+import feedbackRoutes from './routes/feedback.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -75,6 +79,10 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Health & Core Routes
 app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/jobs', jobsRoutes);
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/candidates', candidatesRoutes);
 app.use('/api/runs', runsRoutes);
 app.use('/api/trial', trialRoutes);

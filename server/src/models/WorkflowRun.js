@@ -74,8 +74,31 @@ const workflowRunSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     required: true
   },
+  organizationId: {
+    type: String,
+    default: 'org_default',
+    index: true
+  },
+  jobId: {
+    type: String,
+    default: null,
+    index: true
+  },
+  shortlistStatus: {
+    type: String,
+    enum: ['new', 'shortlisted', 'further_review', 'rejected'],
+    default: 'new'
+  },
   resumeVersionId: {
     type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
+  provider: {
+    type: String,
+    default: null
+  },
+  model: {
+    type: String,
     default: null
   },
   jobDescription: {

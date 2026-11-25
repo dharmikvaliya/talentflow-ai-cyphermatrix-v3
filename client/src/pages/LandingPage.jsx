@@ -1,370 +1,455 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  ShieldCheck,
-  Zap,
-  Cpu,
-  Layers,
   FileText,
   CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  Sparkles,
-  Lock,
-  GitBranch,
-  BarChart3,
+  ShieldCheck,
   Search,
-  Play,
-  RotateCcw,
-  Users
+  BarChart3,
+  Users,
+  ArrowRight,
+  Lock,
+  ClipboardCheck,
+  Layers
 } from 'lucide-react';
-import { getTrialSampleData, createTrialRun } from '../services/api';
+import { Button, StatusBadge } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-
-  // Trial Sandbox State
-  const [sampleData, setSampleData] = useState(null);
-  const [selectedCandidate, setSelectedCandidate] = useState(null);
-  const [selectedJob, setSelectedJob] = useState(null);
-  const [isTrialLoading, setIsTrialLoading] = useState(false);
-  const [trialError, setTrialError] = useState(null);
-  const [trialRunResult, setTrialRunResult] = useState(null);
-
-  useEffect(() => {
-    getTrialSampleData()
-      .then(data => {
-        setSampleData(data);
-        if (data.candidates?.length > 0) setSelectedCandidate(data.candidates[0]);
-        if (data.jobDescriptions?.length > 0) setSelectedJob(data.jobDescriptions[0]);
-      })
-      .catch(err => {
-        console.warn('Could not load sample trial data:', err);
-      });
-  }, []);
-
-  const handleRunTrial = async () => {
-    if (!selectedCandidate || !selectedJob) return;
-    setIsTrialLoading(true);
-    setTrialError(null);
-    setTrialRunResult(null);
-
-    try {
-      const res = await createTrialRun({
-        candidateSampleId: selectedCandidate.id,
-        jobDescriptionSampleId: selectedJob.id
-      });
-      setTrialRunResult(res);
-      // Navigate to run results page after brief animation
-      setTimeout(() => {
-        navigate(`/runs/${res.runId}`);
-      }, 1200);
-    } catch (err) {
-      setTrialError(err.message || 'Trial run could not be initiated.');
-      setIsTrialLoading(false);
-    }
-  };
+  const { user } = useAuth();
 
   return (
-    <div className="landing-page" style={{ padding: '0 1.5rem 4rem 1.5rem', maxWidth: '1280px', margin: '0 auto' }}>
-      
-      {/* 1. HERO SECTION */}
-      <section style={{ textAlign: 'center', padding: '4rem 1rem 3rem 1rem' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 16px', borderRadius: '9999px', background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(99, 102, 241, 0.3)', color: '#818cf8', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1.5rem' }}>
-          <Sparkles size={16} /> TalentFlow AI V3.0 Enterprise — Parallel DAG Edition
-        </div>
-
-        <h1 style={{ fontSize: 'clamp(2.2rem, 5vw, 3.8rem)', fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.025em', color: '#f8fafc', marginBottom: '1.25rem' }}>
-          Autonomous Recruitment Pipeline <br />
-          <span style={{ background: 'linear-gradient(135deg, #6366f1 0%, #38bdf8 50%, #10b981 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            Without Hallucinations or Resume Gaming
-          </span>
-        </h1>
-
-        <p style={{ maxWidth: '800px', margin: '0 auto 2.5rem auto', fontSize: '1.15rem', color: '#94a3b8', lineHeight: 1.6 }}>
-          TalentFlow AI V3 orchestrates a 7-stage concurrent intelligence pipeline that parses resumes, matches empirical skill requirements, detects keyword stuffing & prompt injections, and generates deterministic, audit-proof hiring decisions.
-        </p>
-
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <a
-            href="#trial-sandbox"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '14px 28px', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#fff', borderRadius: '10px', fontWeight: 600, textDecoration: 'none', boxShadow: '0 10px 25px -5px rgba(79, 70, 229, 0.4)' }}
-          >
-            <Play size={18} fill="#fff" /> Try Live Sandbox Demo
-          </a>
-
-          <Link
-            to="/app"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '14px 28px', background: '#1e293b', color: '#f1f5f9', borderRadius: '10px', fontWeight: 600, textDecoration: 'none', border: '1px solid #334155' }}
-          >
-            Launch Recruiter Workspace <ArrowRight size={18} />
+    <div style={{ background: '#FFFFFF', color: 'var(--text-main)', minHeight: '100vh' }}>
+      {/* Clean Public Header */}
+      <header
+        style={{
+          background: 'rgba(255, 255, 255, 0.92)',
+          backdropFilter: 'blur(8px)',
+          borderBottom: '1px solid var(--border)',
+          position: 'sticky',
+          top: 0,
+          zIndex: 40
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1200px',
+            margin: '0 auto',
+            padding: '14px 24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '16px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+            <div
+              style={{
+                width: '34px',
+                height: '34px',
+                borderRadius: '8px',
+                background: 'var(--primary)',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700,
+                fontSize: '0.95rem'
+              }}
+            >
+              TF
+            </div>
+            <span style={{ fontWeight: 700, fontSize: '1.125rem', color: 'var(--text-main)' }}>
+              TalentFlow AI
+            </span>
           </Link>
-        </div>
 
-        {/* Feature Badges */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', flexWrap: 'wrap', marginTop: '3rem', color: '#94a3b8', fontSize: '0.9rem' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Zap size={16} color="#38bdf8" /> 35-50% Faster Parallel DAG</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><ShieldCheck size={16} color="#10b981" /> Deterministic 100pt Rubric</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Lock size={16} color="#f59e0b" /> Prompt Injection Hardened</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><GitBranch size={16} color="#a855f7" /> Entity Versioning & Diffs</span>
+          <nav aria-label="Primary" style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+            <a href="#features" style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500 }}>
+              Features
+            </a>
+            <a href="#how-it-works" style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500 }}>
+              How It Works
+            </a>
+            <a href="#security" style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 500 }}>
+              Security
+            </a>
+          </nav>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {user ? (
+              <Button onClick={() => navigate('/app')}>
+                Open Workspace <ArrowRight size={15} />
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => navigate('/auth')}>
+                  Sign In
+                </Button>
+                <Button onClick={() => navigate('/auth?mode=register')}>
+                  Get Started
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Hero Section with Subtle Lavender-to-White Background */}
+      <section
+        style={{
+          background: 'linear-gradient(180deg, #F3F0FF 0%, #F8FAFC 70%, #FFFFFF 100%)',
+          padding: '64px 24px 48px',
+          borderBottom: '1px solid var(--border)'
+        }}
+      >
+        <div style={{ maxWidth: '1040px', margin: '0 auto', textAlign: 'center' }}>
+          <div style={{ marginBottom: '16px' }}>
+            <StatusBadge status="primary" label="Evidence-Based Recruitment Intelligence" />
+          </div>
+
+          <h1
+            style={{
+              fontSize: 'clamp(2rem, 4.2vw, 3.125rem)',
+              fontWeight: 700,
+              lineHeight: 1.15,
+              letterSpacing: '-0.025em',
+              color: 'var(--text-main)',
+              marginBottom: '16px',
+              maxWidth: '780px',
+              marginLeft: 'auto',
+              marginRight: 'auto'
+            }}
+          >
+            Make candidate evaluation clearer, faster and evidence-based.
+          </h1>
+
+          <p
+            style={{
+              fontSize: '1.0625rem',
+              color: 'var(--text-muted)',
+              maxWidth: '680px',
+              margin: '0 auto 28px',
+              lineHeight: 1.6
+            }}
+          >
+            Analyse resumes against job requirements, identify skill gaps, inspect supporting evidence and help your hiring team make more informed decisions.
+          </p>
+
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '48px' }}>
+            <Button onClick={() => navigate('/demo')} style={{ padding: '11px 22px', fontSize: '0.9375rem' }}>
+              Try Interactive Demo <ArrowRight size={16} />
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => navigate(user ? '/app' : '/auth')}
+              style={{ padding: '11px 22px', fontSize: '0.9375rem', background: '#FFFFFF' }}
+            >
+              {user ? 'Go to Workspace' : 'Sign In'}
+            </Button>
+          </div>
+
+          {/* Rounded White Application Frame Preview (Reference Image 1) */}
+          <div
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid var(--border)',
+              borderRadius: '14px',
+              boxShadow: 'var(--shadow-md)',
+              overflow: 'hidden',
+              textAlign: 'left',
+              maxWidth: '960px',
+              margin: '0 auto'
+            }}
+          >
+            {/* Preview Top Bar */}
+            <div
+              style={{
+                padding: '12px 20px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: '#FAFBFD'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#E7EAF0' }} />
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#E7EAF0' }} />
+                <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#E7EAF0' }} />
+                <span style={{ marginLeft: '8px', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  TalentFlow AI Workspace — Candidate Evaluation Preview
+                </span>
+              </div>
+              <StatusBadge status="primary" label="Deterministic Rubric" />
+            </div>
+
+            {/* Preview Body: Sidebar + Evaluation Content */}
+            <div className="preview-grid">
+              <div
+                className="preview-sidebar"
+                style={{
+                  borderRight: '1px solid var(--border)',
+                  padding: '16px 12px',
+                  background: '#FFFFFF',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px'
+                }}
+              >
+                {['Overview', 'Jobs', 'Candidates', 'Analyse Resume', 'Reports'].map((item, idx) => (
+                  <div
+                    key={item}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.8125rem',
+                      fontWeight: idx === 2 ? 600 : 500,
+                      background: idx === 2 ? 'var(--primary-light)' : 'transparent',
+                      color: idx === 2 ? 'var(--primary)' : 'var(--text-muted)'
+                    }}
+                  >
+                    {item}
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ padding: '20px 24px', background: '#FFFFFF' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      Candidate Evaluation &amp; Skills Match
+                    </div>
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+                      Structured 5-dimension rubric with resume quote grounding
+                    </div>
+                  </div>
+                  <StatusBadge status="shortlisted" label="Advisory Scorecard" />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+                  <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--bg-page)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Required Skills</div>
+                    <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)' }}>40 pt Weight</div>
+                  </div>
+                  <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--bg-page)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Experience &amp; Projects</div>
+                    <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)' }}>35 pt Weight</div>
+                  </div>
+                  <div style={{ padding: '12px', border: '1px solid var(--border)', borderRadius: '8px', background: 'var(--bg-page)' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Integrity Check</div>
+                    <div style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--success)' }}>Deterministic</div>
+                  </div>
+                </div>
+
+                <div style={{ border: '1px solid var(--border)', borderRadius: '8px', overflow: 'hidden' }}>
+                  <div style={{ padding: '10px 14px', background: 'var(--bg-page)', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '2fr 1fr 1fr' }}>
+                    <span>Job Requirement</span>
+                    <span>Status</span>
+                    <span>Resume Evidence</span>
+                  </div>
+                  <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)', fontSize: '0.8125rem', display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 500 }}>Node.js &amp; TypeScript APIs</span>
+                    <span><StatusBadge status="success" label="Matched" /></span>
+                    <span style={{ color: 'var(--text-muted)' }}>Verified in work history</span>
+                  </div>
+                  <div style={{ padding: '10px 14px', fontSize: '0.8125rem', display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 500 }}>Distributed Caching (Redis)</span>
+                    <span><StatusBadge status="medium" label="Partial" /></span>
+                    <span style={{ color: 'var(--text-muted)' }}>Mentioned in project summary</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 2. HOW IT WORKS: 4-STEP RECRUITER JOURNEY */}
-      <section style={{ margin: '4rem 0', padding: '3rem 2rem', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid #1e293b', borderRadius: '16px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <span style={{ color: '#818cf8', fontWeight: 600, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Recruiter Workflow</span>
-          <h2 style={{ fontSize: '2.2rem', color: '#f8fafc', fontWeight: 700, marginTop: '0.5rem' }}>How TalentFlow AI Works</h2>
-          <p style={{ color: '#94a3b8', maxWidth: '650px', margin: '0.5rem auto 0 auto' }}>From raw candidate PDF to audit-ready executive scorecard in four automated stages.</p>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
-          
-          {/* Step 1 */}
-          <div style={{ padding: '1.75rem', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px', position: 'relative' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.2rem', marginBottom: '1rem' }}>
-              1
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f1f5f9', marginBottom: '0.5rem' }}>Upload</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.92rem', lineHeight: 1.5 }}>
-              Drag-and-drop resume PDFs. V3 automatically isolates candidate identity from resume versions, preventing stale arrays and enabling chronological version comparison.
-            </p>
-          </div>
-
-          {/* Step 2 */}
-          <div style={{ padding: '1.75rem', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.2rem', marginBottom: '1rem' }}>
-              2
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f1f5f9', marginBottom: '0.5rem' }}>Analyse</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.92rem', lineHeight: 1.5 }}>
-              The central DAG orchestrator concurrently executes Skills Extraction (Branch 2A) and Resume Integrity & Prompt-Injection Screening (Branch 2B) with bounded concurrency.
-            </p>
-          </div>
-
-          {/* Step 3 */}
-          <div style={{ padding: '1.75rem', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.2rem', marginBottom: '1rem' }}>
-              3
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f1f5f9', marginBottom: '0.5rem' }}>Review</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.92rem', lineHeight: 1.5 }}>
-              Review transparent 100-point rubric scores across 5 dimensions. Inspect grounded evidence quotes, highlighted skill gaps, and targeted verification interview questions.
-            </p>
-          </div>
-
-          {/* Step 4 */}
-          <div style={{ padding: '1.75rem', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '12px' }}>
-            <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '1.2rem', marginBottom: '1rem' }}>
-              4
-            </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#f1f5f9', marginBottom: '0.5rem' }}>Report</h3>
-            <p style={{ color: '#94a3b8', fontSize: '0.92rem', lineHeight: 1.5 }}>
-              Export executive briefing summaries in Markdown, structured JSON, or print-ready PDF format. Record recruiter notes and human-in-the-loop review overrides.
-            </p>
-          </div>
-
-        </div>
-      </section>
-
-      {/* 3. INTERACTIVE CONTROLLED TRIAL SANDBOX */}
-      <section id="trial-sandbox" style={{ margin: '4rem 0', padding: '3rem 2rem', background: 'linear-gradient(180deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.9) 100%)', border: '1px solid rgba(99, 102, 241, 0.25)', borderRadius: '16px', boxShadow: '0 20px 40px -15px rgba(0, 0, 0, 0.5)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#10b981', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem' }}>
-            <ShieldCheck size={16} /> Zero Configuration Required — Safe Mock Inference
-          </div>
-          <h2 style={{ fontSize: '2.2rem', color: '#f8fafc', fontWeight: 700 }}>Interactive Trial Sandbox</h2>
-          <p style={{ color: '#94a3b8', maxWidth: '700px', margin: '0.5rem auto 0 auto' }}>
-            Experience the V3 Parallel DAG orchestrator directly. Select pre-loaded applicant profiles (including keyword-stuffed and adversarial prompt-injection test cases) and watch the pipeline detect anomalies live.
+      {/* 1. How TalentFlow Works */}
+      <section id="how-it-works" style={{ maxWidth: '1140px', margin: '0 auto', padding: '64px 24px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+          <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
+            How TalentFlow Works
+          </h2>
+          <p style={{ color: 'var(--text-muted)', maxWidth: '600px', margin: '0 auto' }}>
+            A transparent four-step workflow designed for recruiters, hiring managers, and interview panels.
           </p>
         </div>
 
-        {sampleData ? (
-          <div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem', marginBottom: '2.5rem' }}>
-              
-              {/* Candidate Selection */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.75rem' }}>
-                  1. Select Preloaded Candidate:
-                </label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {sampleData.candidates.map((cand) => (
-                    <div
-                      key={cand.id}
-                      onClick={() => setSelectedCandidate(cand)}
-                      style={{
-                        padding: '1rem',
-                        borderRadius: '10px',
-                        background: selectedCandidate?.id === cand.id ? 'rgba(99, 102, 241, 0.15)' : '#0f172a',
-                        border: selectedCandidate?.id === cand.id ? '2px solid #6366f1' : '1px solid #334155',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                        <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem' }}>{cand.name}</span>
-                        <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '4px', background: cand.id.includes('injection') ? 'rgba(239, 68, 68, 0.2)' : (cand.id.includes('keyword') ? 'rgba(245, 158, 11, 0.2)' : 'rgba(16, 185, 129, 0.2)'), color: cand.id.includes('injection') ? '#fca5a5' : (cand.id.includes('keyword') ? '#fcd34d' : '#86efac') }}>
-                          {cand.category}
-                        </span>
-                      </div>
-                      <p style={{ color: '#94a3b8', fontSize: '0.82rem', margin: 0, lineHeight: 1.4 }}>{cand.summary}</p>
-                    </div>
-                  ))}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px' }}>
+          {[
+            {
+              step: '01',
+              title: 'Submit Resume & JD',
+              desc: 'Upload a PDF resume and pair it with a saved job requisition or pasted job description.',
+              icon: <FileText size={20} />
+            },
+            {
+              step: '02',
+              title: 'Parallel Analysis',
+              desc: 'Automated parsing, requirement matching, and deterministic resume integrity checks run concurrently.',
+              icon: <Layers size={20} />
+            },
+            {
+              step: '03',
+              title: 'Review Evidence & Gaps',
+              desc: 'Inspect matched, partial, and missing skills alongside direct quotations from the resume.',
+              icon: <Search size={20} />
+            },
+            {
+              step: '04',
+              title: 'Scorecard & Report',
+              desc: 'Collect structured team feedback, shortlist candidates, and export audit-ready reports.',
+              icon: <ClipboardCheck size={20} />
+            }
+          ].map((item) => (
+            <div
+              key={item.step}
+              style={{
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-lg)',
+                padding: '24px'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                <div
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '8px',
+                    background: 'var(--primary-light)',
+                    color: 'var(--primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  {item.icon}
                 </div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  STEP {item.step}
+                </span>
               </div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px', color: 'var(--text-main)' }}>
+                {item.title}
+              </h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-              {/* Job Description Selection */}
-              <div>
-                <label style={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.75rem' }}>
-                  2. Select Target Job Requisition:
-                </label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {sampleData.jobDescriptions.map((jd) => (
-                    <div
-                      key={jd.id}
-                      onClick={() => setSelectedJob(jd)}
-                      style={{
-                        padding: '1rem',
-                        borderRadius: '10px',
-                        background: selectedJob?.id === jd.id ? 'rgba(56, 189, 248, 0.15)' : '#0f172a',
-                        border: selectedJob?.id === jd.id ? '2px solid #38bdf8' : '1px solid #334155',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: '0.95rem', display: 'block', marginBottom: '0.25rem' }}>
-                        {jd.title}
-                      </span>
-                      <p style={{ color: '#94a3b8', fontSize: '0.82rem', margin: 0, lineHeight: 1.4 }}>
-                        {jd.content.substring(0, 140)}...
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+      {/* 2 & 3. Resume/JD Analysis & Evidence-Grounded Evaluation */}
+      <section id="features" style={{ background: 'var(--bg-page)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '64px 24px' }}>
+        <div style={{ maxWidth: '1140px', margin: '0 auto' }}>
+          <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
+              Built for Structured, Evidence-Grounded Hiring
+            </h2>
+            <p style={{ color: 'var(--text-muted)', maxWidth: '640px', margin: '0 auto' }}>
+              Every evaluation separates objective capability scoring from qualitative verification signals.
+            </p>
+          </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div style={{ color: 'var(--primary)', marginBottom: '12px' }}><BarChart3 size={22} /></div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px' }}>Resume &amp; JD Requirement Matching</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Breaks job descriptions into required and preferred criteria, classifying each as Matched, Partially Matched, or Missing with clear explanations.
+              </p>
             </div>
 
-            {/* Error Banner */}
-            {trialError && (
-              <div style={{ padding: '1rem', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid #ef4444', color: '#fca5a5', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertTriangle size={18} /> {trialError}
-              </div>
-            )}
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div style={{ color: 'var(--success)', marginBottom: '12px' }}><CheckCircle2 size={22} /></div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px' }}>Evidence-Grounded Evaluation</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Deterministic scoring weights (Required Skills 40, Experience 20, Preferred Skills 15, Projects 15, Education 10) compute scores in code—never guessed by an LLM.
+              </p>
+            </div>
 
-            {/* Trial Launch Button */}
-            <div style={{ textAlign: 'center' }}>
-              <button
-                onClick={handleRunTrial}
-                disabled={isTrialLoading}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '16px 36px',
-                  background: isTrialLoading ? '#475569' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: '#fff',
-                  borderRadius: '12px',
-                  fontWeight: 700,
-                  fontSize: '1.05rem',
-                  border: 'none',
-                  cursor: isTrialLoading ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 10px 25px -5px rgba(16, 185, 129, 0.4)'
-                }}
-              >
-                {isTrialLoading ? (
-                  <>
-                    <RotateCcw className="animate-spin" size={20} /> Launching Parallel DAG Analysis...
-                  </>
-                ) : (
-                  <>
-                    <Play size={20} fill="#fff" /> Run Trial Pipeline Now
-                  </>
-                )}
-              </button>
-              <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '0.75rem' }}>
-                * Controlled sandbox execution is rate-limited to 5 analyses/day per IP. Zero external API keys needed.
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div style={{ color: 'var(--primary)', marginBottom: '12px' }}><Users size={22} /></div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '8px' }}>Role-Based Recruiter Workflow</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+                Supports Admins, Recruiters, Hiring Managers, and Reviewers with job-scoped candidate access, structured scorecards, and shortlist decisions.
               </p>
             </div>
           </div>
-        ) : (
-          <div style={{ textAlign: 'center', color: '#94a3b8', padding: '2rem' }}>
-            <RotateCcw className="animate-spin" size={24} style={{ margin: '0 auto 10px auto' }} />
-            Loading Sandbox Sample Datasets...
+        </div>
+      </section>
+
+      {/* 4. Resume Integrity and Security */}
+      <section id="security" style={{ maxWidth: '1140px', margin: '0 auto', padding: '64px 24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'center' }}>
+          <div>
+            <StatusBadge status="primary" label="Security & Integrity" />
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '12px', marginBottom: '12px' }}>
+              Resume Integrity &amp; Prompt Injection Safeguards
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9375rem', lineHeight: 1.6, marginBottom: '16px' }}>
+              Resumes and job descriptions are treated as untrusted inputs. TalentFlow AI flags keyword stuffing, verbatim JD copying, and prompt override attempts while keeping capability scoring strictly deterministic.
+            </p>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.875rem', color: 'var(--text-main)' }}>
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <ShieldCheck size={16} color="var(--success)" /> Nonced boundary encapsulation for untrusted resume and JD text
+              </li>
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Lock size={16} color="var(--success)" /> Role-based backend authorization and organization data isolation
+              </li>
+              <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CheckCircle2 size={16} color="var(--success)" /> Targeted technical interview questions to verify flagged claims
+              </li>
+            </ul>
           </div>
-        )}
-      </section>
 
-      {/* 4. ARCHITECTURAL SUPERIORITY: V2 VS V3 */}
-      <section style={{ margin: '4rem 0' }}>
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-          <h2 style={{ fontSize: '2rem', color: '#f8fafc', fontWeight: 700 }}>Architectural Comparison: V2 vs V3</h2>
-          <p style={{ color: '#94a3b8' }}>See how TalentFlow AI V3 improves on performance, data integrity, and adversarial safety.</p>
-        </div>
-
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', background: '#0f172a', borderRadius: '12px', overflow: 'hidden', border: '1px solid #1e293b' }}>
-            <thead>
-              <tr style={{ background: '#1e293b', color: '#f1f5f9', fontSize: '0.9rem' }}>
-                <th style={{ padding: '1rem 1.25rem' }}>Core Capability</th>
-                <th style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>TalentFlow V2</th>
-                <th style={{ padding: '1rem 1.25rem', color: '#38bdf8' }}>TalentFlow V3 (Current)</th>
-                <th style={{ padding: '1rem 1.25rem' }}>Enterprise Benefit</th>
-              </tr>
-            </thead>
-            <tbody style={{ fontSize: '0.875rem', color: '#cbd5e1' }}>
-              <tr style={{ borderBottom: '1px solid #1e293b' }}>
-                <td style={{ padding: '1rem 1.25rem', fontWeight: 600 }}>Workflow Architecture</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>Sequential 7-stage loop</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: 600 }}>Concurrent Parallel DAG</td>
-                <td style={{ padding: '1rem 1.25rem' }}>35-50% lower execution latency</td>
-              </tr>
-              <tr style={{ borderBottom: '1px solid #1e293b' }}>
-                <td style={{ padding: '1rem 1.25rem', fontWeight: 600 }}>Database Multi-Tenancy</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>Shared V2 namespace</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: 600 }}>Strict Database Isolation (`talentflow_cyphermatrix_v3`)</td>
-                <td style={{ padding: '1rem 1.25rem' }}>Zero data contamination risk</td>
-              </tr>
-              <tr style={{ borderBottom: '1px solid #1e293b' }}>
-                <td style={{ padding: '1rem 1.25rem', fontWeight: 600 }}>Resume Version Management</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>Flat record (stale arrays on re-upload)</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: 600 }}>Candidate Identity vs Version Snapshots with diffs</td>
-                <td style={{ padding: '1rem 1.25rem' }}>Preserves candidate history & change tracking</td>
-              </tr>
-              <tr style={{ borderBottom: '1px solid #1e293b' }}>
-                <td style={{ padding: '1rem 1.25rem', fontWeight: 600 }}>Prompt Injection Defense</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>Basic tag stripping</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: 600 }}>Dual Input Nonced Boundaries + Non-LLM Scoring Gate</td>
-                <td style={{ padding: '1rem 1.25rem' }}>Deterministic veto prevents hijacked decisions</td>
-              </tr>
-              <tr>
-                <td style={{ padding: '1rem 1.25rem', fontWeight: 600 }}>Reporting Formats</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>Markdown only</td>
-                <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: 600 }}>Markdown, JSON Audit, and PDF Downloads</td>
-                <td style={{ padding: '1rem 1.25rem' }}>ATS and compliance ready</td>
-              </tr>
-            </tbody>
-          </table>
+          <div className="card" style={{ marginBottom: 0, background: 'var(--bg-page)' }}>
+            <h3 style={{ fontSize: '0.9375rem', fontWeight: 600, marginBottom: '12px' }}>
+              Try the Interactive Demo
+            </h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', lineHeight: 1.55, marginBottom: '20px' }}>
+              Explore how TalentFlow AI evaluates synthetic sample resumes—including a verified engineering profile, a keyword-stuffed resume, and a prompt-injection test case—without creating an account.
+            </p>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <Button onClick={() => navigate('/demo')}>
+                Try Interactive Demo <ArrowRight size={15} />
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/auth?mode=register')}>
+                Create Recruiter Account
+              </Button>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 5. CALL TO ACTION FOOTER */}
-      <section style={{ textAlign: 'center', padding: '3.5rem 1rem', background: 'rgba(30, 41, 59, 0.4)', borderRadius: '16px', border: '1px solid #334155' }}>
-        <h2 style={{ fontSize: '2rem', color: '#f8fafc', fontWeight: 700, marginBottom: '0.75rem' }}>
-          Ready to Modernize Your Recruitment Pipeline?
-        </h2>
-        <p style={{ color: '#94a3b8', maxWidth: '600px', margin: '0 auto 2rem auto' }}>
-          Enter the Recruiter Workspace to upload resumes, evaluate against custom job specifications, or compare candidates.
-        </p>
-        <Link
-          to="/app"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '16px 36px', background: 'linear-gradient(135deg, #4f46e5, #6366f1)', color: '#fff', borderRadius: '12px', fontWeight: 700, textDecoration: 'none', fontSize: '1.05rem', boxShadow: '0 10px 25px -5px rgba(79, 70, 229, 0.4)' }}
+      {/* Footer */}
+      <footer style={{ borderTop: '1px solid var(--border)', padding: '28px 24px', background: 'var(--bg-page)' }}>
+        <div
+          style={{
+            maxWidth: '1140px',
+            margin: '0 auto',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            fontSize: '0.8125rem',
+            color: 'var(--text-muted)'
+          }}
         >
-          Enter Recruiter Workspace <ArrowRight size={20} />
-        </Link>
-      </section>
-
+          <span>TalentFlow AI — Structured, Evidence-Based Candidate Evaluation</span>
+          <div style={{ display: 'flex', gap: '20px' }}>
+            <Link to="/demo" style={{ color: 'var(--text-muted)' }}>Interactive Demo</Link>
+            <Link to="/auth" style={{ color: 'var(--text-muted)' }}>Sign In</Link>
+            <Link to="/auth?mode=register" style={{ color: 'var(--text-muted)' }}>Get Started</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

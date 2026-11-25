@@ -6,6 +6,26 @@ const candidateSchema = new mongoose.Schema({
     type: String,
     default: () => `CAN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`
   },
+  organizationId: {
+    type: String,
+    default: 'org_default',
+    index: true
+  },
+  jobId: {
+    type: String,
+    default: null,
+    index: true
+  },
+  shortlistStatus: {
+    type: String,
+    enum: ['new', 'shortlisted', 'further_review', 'rejected'],
+    default: 'new'
+  },
+  priority: {
+    type: String,
+    enum: ['low', 'medium', 'high'],
+    default: 'medium'
+  },
   primaryEmail: {
     type: String,
     sparse: true,

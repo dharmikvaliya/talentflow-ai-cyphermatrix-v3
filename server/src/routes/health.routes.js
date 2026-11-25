@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { llmService } from '../services/llm.service.js';
+import { enforceAuthUnlessLegacyTest } from '../middleware/auth.js';
+import { hasPermission, PERMISSIONS } from '../config/permissions.js';
 import {
   getActiveProviderName,
   setActiveProvider,
@@ -122,7 +124,12 @@ router.get('/providers', (req, res) => {
   });
 });
 
-router.post('/providers/active', (req, res) => {
+router.post('/providers/active', enforceAuthUnlessLegacyTest, (req, res) => {
+  if (req.user && !hasPermission(req.user.role, PERMISSIONS.ADMIN_PROVIDERS)) {
+    return res.status(403).json({
+      error: { code: 'FORBIDDEN', message: 'Only administrators can change global LLM provider settings.' }
+    });
+  }
   const { provider, model } = req.body;
   if (!provider) {
     return res.status(400).json({ error: { message: 'Provider name is required' } });
