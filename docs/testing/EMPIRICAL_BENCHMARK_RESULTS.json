@@ -1,0 +1,21 @@
+{
+  "timestamp": "2026-11-25T04:36:31.186Z",
+  "iterations": 3,
+  "metrics": {
+    "v2Sequential": {
+      "totalMedianMs": 37558,
+      "stage2AnalysisMedianMs": 12349,
+      "failureRatePct": 0
+    },
+    "v3ParallelDAG": {
+      "totalMedianMs": 36135,
+      "stage2AnalysisMedianMs": 12101,
+      "failureRatePct": 0
+    },
+    "improvements": {
+      "totalPipelineSpeedupPct": "4%",
+      "analysisStageSpeedupPct": "2%",
+      "tokenEfficiency": "Identical prompt token consumption with 0 redundant re-prompting"
+    }
+  }
+}

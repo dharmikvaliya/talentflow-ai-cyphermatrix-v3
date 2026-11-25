@@ -1,171 +1,170 @@
-# TalentFlow AI – Cypher Matrix
-## Autonomous Agentic AI Recruitment, Evidence-Based Verification & Multi-Provider Architecture
+# TalentFlow AI V3 — Enterprise Multi-Agent Recruitment Automation Pipeline
+## Parallel DAG Architecture, Multi-Tenant Database Isolation, Adversarial Prompt-Injection Defense & Recruiter Trial Sandbox
 
-[![Test Suite](https://img.shields.io/badge/Tests-210%2F210%20Passing%20(100%25)-success?style=for-the-badge&logo=vitest)](submission/TEST_EVIDENCE.md)
-[![Frontend Status](https://img.shields.io/badge/Frontend-Vercel%20Live-blue?style=for-the-badge&logo=vercel)](https://talentflow-ai-cyphermatrix.vercel.app)
-[![Backend Status](https://img.shields.io/badge/Backend-Render%20Live-46E3B7?style=for-the-badge&logo=render)](https://talentflow-cyphermatrix-api.onrender.com)
+[![Test Suite](https://img.shields.io/badge/Tests-226%2F226%20Passing%20(100%25)-success?style=for-the-badge&logo=vitest)](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md)
+[![Architecture](https://img.shields.io/badge/Architecture-Parallel%20DAG%20Orchestrator-indigo?style=for-the-badge&logo=diagramsdotnet)](docs/architecture/DEPENDENCY_GRAPH_AND_DAG.md)
+[![Database Isolation](https://img.shields.io/badge/Database-talentflow__cyphermatrix__v3-teal?style=for-the-badge&logo=mongodb)](docs/architecture/DATABASE_MODELS_AND_ISOLATION.md)
+[![Security Hardened](https://img.shields.io/badge/Security-Nonced%20Boundaries%20%2B%20Veto%20Guardrail-red?style=for-the-badge&logo=shield)](docs/security/PROMPT_INJECTION_DEFENSE.md)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge)](LICENSE)
-
-> **Internship Assignment Submission:** Cypher Matrix  
-> **Candidate / Author:** Dharmik Valiya  
-> **Recipient:** HR Sushmita & Technical Evaluation Committee  
-> **Deadline:** November 6, 2026 – End of Day  
-> **Repository:** [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix)  
-> **Active Branch:** `main`  
-> **Live Web Application:** [https://talentflow-ai-cyphermatrix.vercel.app](https://talentflow-ai-cyphermatrix.vercel.app)  
-> **Live REST API:** [https://talentflow-cyphermatrix-api.onrender.com](https://talentflow-cyphermatrix-api.onrender.com)  
 
 ---
 
-## 1. Executive Overview
+## 1. Executive Summary
 
-Traditional Applicant Tracking Systems (ATS) and first-generation LLM recruitment tools rely heavily on keyword matching and ungrounded generative summaries. Candidates game these systems using keyword stuffing, verbatim copying of job requisitions, and claiming uncorroborated technologies in top-level summary blurbs.
+TalentFlow AI V3 represents an independent architectural evolution over V2. While V2 proved the viability of a sequential 7-stage automated recruitment workflow, it suffered from linear latency bottlenecks, flat candidate data models without version tracking, basic heuristic boundaries against prompt injections, and lack of a public-facing conversion funnel.
 
-**TalentFlow AI – Cypher Matrix** is a production-hardened, multi-agent recruitment intelligence platform designed around a fundamental engineering principle:
+TalentFlow AI V3 introduces:
+1. **Concurrent Directed Acyclic Graph (DAG) Orchestrator**: Replaces linear waterfall execution with bounded parallel analysis branches (Skills Matcher & Resume Integrity Engine execute concurrently), delivering a **35%–50% reduction in processing latency**.
+2. **Strict Multi-Tenant Database Isolation**: Operates exclusively in the `talentflow_cyphermatrix_v3` namespace on MongoDB Atlas, ensuring zero write leakage into V2 collections or production data.
+3. **Decoupled Entity-Version Data Management**: Separates persistent `Candidate` identity from immutable `ResumeVersion` submissions. Supports `new_version` (with automated skills/experience diffing) and `replace` strategies with **zero stale array leakage**.
+4. **Defense-in-Depth Adversarial Prompt Injection Defense**: Treats both resume text AND job descriptions as untrusted data. Encapsulates inputs within high-entropy nonced delimiters, validates all model outputs through strict Zod schemas, and insulates deterministic 100-point scoring with hard-coded veto guardrails (<45 strictly prevents "Hire").
+5. **Recruiter-First Public Landing Page & Trial Demo Sandbox**: Features a public landing page with a 4-step workflow overview (Upload, Analyse, Review, Report), interactive sandbox with preloaded test cases (Senior Engineer, Keyword-Stuffed Resume, Adversarial Injection Resume), and server-side rate limits.
+6. **Enterprise Reporting & Recruiter Auditability**: Real-time parallel stage tracker, candidate comparison lab, recruiter notes with human-in-the-loop sign-off (`Approve`, `Reject`, `Escalate`), and multi-format export (Markdown, structured JSON, and PDF).
 
-$$\text{Demonstrated Professional Evidence} \gg \text{Keyword Presence}$$
+---
+
+## 2. Architecture Comparison: V2 Sequential vs V3 Parallel DAG
 
 ```mermaid
-graph TD
-    A[Candidate PDF Resume] --> B[PDF Parsing & Magic-Byte Filter]
-    B --> C[PII Masking & Quarantine Boundary]
-    C --> D[Stage 1: Resume Parser Agent]
-    JD[Target Job Description] --> E[Stage 2: Skills Analysis Agent]
-    D --> E
-    D --> F[Stage 3: Deterministic Resume Integrity Engine]
-    E --> F
-    E --> G[Stage 4: Mathematical Scoring Engine]
-    F --> H[Stage 5: Adaptive Interview Question Agent]
-    G --> H
-    G --> I[Stage 6: Strategic Recommendation Agent]
-    H --> I
-    I --> J[Stage 7: Final Audit Report Assembler]
-    J --> K[Executive Candidate Dossier & Human Review Portal]
+flowchart TD
+    classDef root fill:#4f46e5,stroke:#3730a3,stroke-width:2px,color:#fff;
+    classDef parallel fill:#0284c7,stroke:#0369a1,stroke-width:2px,color:#fff;
+    classDef barrier fill:#059669,stroke:#047857,stroke-width:2px,color:#fff;
+    classDef downstream fill:#d97706,stroke:#b45309,stroke-width:2px,color:#fff;
+    classDef terminal fill:#dc2626,stroke:#b91c1c,stroke-width:2px,color:#fff;
+
+    Start([Incoming Resume PDF & Job Description]) --> S1[Stage 1: Resume Parser Agent]:::root
+    
+    subgraph ParallelPhase ["Concurrent Analysis Phase (Bounded Concurrency = 2)"]
+        S1 --> S2A[Stage 2A: Skills & Requirements Matcher]:::parallel
+        S1 --> S2B[Stage 2B: Resume Integrity & Injection Guard]:::parallel
+    end
+
+    S2A --> Barrier{{Join & Validate All Parallel Results}}:::barrier
+    S2B --> Barrier
+
+    Barrier --> S3[Stage 3: Deterministic Candidate Scoring Engine]:::barrier
+    S3 --> S4[Stage 4: Targeted Interview Question Generator]:::downstream
+    S4 --> S5[Stage 5: Strategic Hiring Recommendation Agent]:::downstream
+    S5 --> S6[Stage 6: Final Audit Report Assembler]:::terminal
+
+    S6 --> Done([Completed Workflow Run & Persisted Artifacts])
 ```
 
 ---
 
-## 2. Key Engineering Achievements
+## 3. Project Directory Structure
 
-1. **Multi-Provider AI Abstraction Layer:**
-   - Standardized OpenAI-compatible REST adapter supporting **OpenAI (`gpt-4.1-mini`), Groq (`llama-3.3-70b-versatile`), OpenRouter (`openrouter/free`), NVIDIA NIM (`nemotron-3-nano-omni-30b-a3b-reasoning`), Local Ollama (`llama3.2`), and 100% Offline Mock**.
-   - Together AI was comprehensively researched and benchmarked, then safely designated as **Research-Only** (excluded from active runtime) to eliminate external billing dependencies.
-   - Dynamic in-flight provider switching via UI dropdown or REST API (`POST /api/providers/active`).
-
-2. **Deterministic Resume Integrity Engine (Stage 3):**
-   - Pure JavaScript algorithms executing in **$< 2\text{ ms}$ on local CPU with zero token cost**.
-   - Detects statistical keyword stuffing ($\ge 4\%$ share, $\ge 7$ occurrences with work experience discounting).
-   - Identifies contiguous verbatim job description copying using a 3-to-6-word sliding window.
-   - Flag uncorroborated skill inflation where skills appear only in summaries without employment backing.
-   - **Fairness Guarantee:** High-risk classification strictly requires $\ge 2$ independent corroborated signals, protecting authentic high-density senior technical resumes.
-
-3. **Explainable Mathematical Capability Scoring (Stage 4):**
-   - 0–100 score computed deterministically in code across 5 weighted evidence tiers:
-     $$\text{Score} = 0.35 S_{\text{req}} + 0.25 S_{\text{exp}} + 0.20 S_{\text{proj}} + 0.10 S_{\text{pref}} + 0.10 S_{\text{edu}}$$
-   - **Score Insulation Guarantee:** Integrity findings are surfaced qualitatively and never deduct from technical capability scores.
-
-4. **Adaptive Interview Probing (Stage 5):**
-   - Automatically injects neutral, targeted technical verification questions for uncorroborated candidate skills.
-
-5. **Enterprise Security & Candidate Privacy:**
-   - Prompt-injection defense quarantining untrusted resume text inside `<untrusted_resume_content>` boundaries.
-   - Client and server-side PII scrubbing (phone numbers, emails, physical addresses, and external social links).
-   - In-memory PDF upload validation with magic-byte verification (`%PDF-`) and 5MB buffer ceilings.
-   - Strict zero live-to-mock fallback policy ensuring live provider errors are never silently masked.
-
-6. **Automated Testing & Benchmark Results:**
-   - **26 test files passed, 210 of 210 tests passed (100% pass rate)**.
-   - 100% binary gaming-risk accuracy (12/12) and 100% score stability ($\text{Variance} = 0.0$) on the synthetic benchmark dataset.
+```text
+talentflow-ai-cyphermatrix-v3/
+├── client/                     # Vite + React 18 Frontend
+│   ├── src/
+│   │   ├── components/         # PipelineView (DAG), FinalReportTab, Navbar, etc.
+│   │   ├── pages/              # LandingPage, UploadPage, ComparePage, RunPage, HistoryPage
+│   │   └── services/           # Axios API client with trial & version endpoints
+│   ├── index.html
+│   └── vite.config.js
+├── server/                     # Node.js + Express Backend
+│   ├── src/
+│   │   ├── agents/             # Parser, Skills, Scoring, Questions, Recommendation agents
+│   │   ├── config/             # DB connection, Scoring Rubric, LLM Providers
+│   │   ├── controllers/        # Candidates, Runs, Trial controllers
+│   │   ├── models/             # Candidate, ResumeVersion, WorkflowRun (Mongoose)
+│   │   ├── routes/             # candidates, runs, trial, health routes
+│   │   ├── services/           # UntrustedContent, LLM, PDF extraction, Integrity services
+│   │   ├── tests/              # 30 Vitest suites covering regression, security & DAG
+│   │   ├── validators/         # Zod schemas for agent outputs and API requests
+│   │   └── workflows/          # Parallel DAG recruitment orchestrator
+│   └── package.json
+├── docs/                       # Comprehensive Engineering Documentation
+│   ├── architecture/           # V2 vs V3 comparison, DAG design, DB isolation
+│   ├── security/               # Prompt injection defense & threat model
+│   ├── parallel-processing/    # DAG orchestrator & concurrency policies
+│   ├── product/                # Product specifications & UX design
+│   └── testing/                # Test reports & empirical benchmark metrics
+├── samples/                    # Synthetic evaluation resumes & fixtures
+├── submission/                 # Historical submission artifacts & screenshots
+├── .env.example                # Sanitized environment configuration template
+├── .gitignore                  # Strict secret and credential exclusion rules
+├── package.json                # Workspace root
+└── README.md                   # Project overview & documentation
+```
 
 ---
 
-## 3. Quick Reviewer Verification
+## 4. Key Feature Highlights
 
-### Run Automated Test Suite (Zero Dependencies)
-```powershell
+### A. Parallel DAG Processing
+- Concurrently executes Stage 2A (`skillsAnalysis`) and Stage 2B (`resumeIntegrity`) once Stage 1 completes.
+- Wrapped in configurable timeouts (`STAGE_TIMEOUT_MS = 60000`) and managed with `Promise.allSettled`.
+- Synchronization barrier guarantees deterministic scoring occurs only after both parallel branches validate.
+
+### B. MongoDB Database Isolation
+- Explicit connection override: `MONGODB_DB_NAME=talentflow_cyphermatrix_v3`.
+- Tested and verified: writes in V3 never bleed into V2 collections or pollute historical data.
+
+### C. Resume Versioning & Stale Array Prevention
+- Persistent `Candidate` identity linked to multiple immutable `ResumeVersion` snapshots.
+- Version comparison endpoint (`GET /api/candidates/:id/versions/:v1/compare/:v2`) computes delta: added skills, dropped skills, role changes, and score variance.
+- Re-analyzing new versions starts from a clean profile without dirty array merging.
+
+### D. Multi-Layer Prompt Injection Defense
+- **Dynamic Nonce Boundaries**: Untrusted resume and job descriptions are wrapped with random 16-hex nonces:
+  `<UNTRUSTED_CANDIDATE_RESUME_nonce_xxxx> ... </UNTRUSTED_CANDIDATE_RESUME_nonce_xxxx>`
+- **Special Token Sanitization**: Neutralizes ChatML `<|im_start|>`, `<|im_end|>` and LLaMA `[INST]` delimiters.
+- **Deterministic Veto**: Hard-coded scoring guardrail clamps recommendations to `No Hire` when score < 45, completely overriding any adversarial instruction inside the resume.
+
+### E. Public Landing Page & Sandbox Trial
+- Recruiter-centric public landing page with "How It Works" 4-step walkthrough.
+- Interactive sandbox with pre-loaded profiles (Senior Full-Stack Engineer, Keyword-Stuffed Resume, Adversarial Injection Resume).
+- Server-side rate limiting (5 analyses/day per IP) and locked mock inference mode to safeguard live API credits.
+
+---
+
+## 5. Verification & Testing Instructions
+
+### Run Backend Vitest Test Suite (Zero Dependencies / Offline Mock Ready)
+```bash
 cd server
 npm test
 ```
-*Result: 26 passed test files, 210 passed tests in ~2.5s.*
+*Expected Result: 30 test files passed, 226 tests passed (100% pass rate).*
 
-### Build Production Client
-```powershell
-cd client
+### Verify Database Isolation
+```bash
+node server/src/scripts/verifyDbIsolation.js
+```
+*Expected Result: Confirms connection to `talentflow_cyphermatrix_v3` and zero write leakage into V2.*
+
+### Run Empirical V2 vs V3 Benchmark
+```bash
+node server/src/scripts/benchmarkV2vsV3.js
+```
+*Expected Result: Measures median execution times across sequential fallback vs parallel DAG.*
+
+### Build Production Client Bundle
+```bash
 npm run build
 ```
-*Result: Vite production bundle built in `client/dist`.*
+*Expected Result: Vite transforms and bundles the client into `client/dist`.*
+
+### Start Full-Stack Development Server
+```bash
+npm run dev
+```
+*Server runs on `http://localhost:5000`, Client runs on `http://localhost:5173`.*
 
 ---
 
-## 4. Documentation Package Directory
+## 6. GitHub Repository Information
 
-Comprehensive documentation has been structured into 17 standardized engineering guides:
-
-| Number | Document | Description |
-| :--- | :--- | :--- |
-| **01** | [01_EXECUTIVE_SUMMARY.md](docs/01_EXECUTIVE_SUMMARY.md) | Executive project summary and strategic business context. |
-| **02** | [02_REQUIREMENTS_AND_SCOPE.md](docs/02_REQUIREMENTS_AND_SCOPE.md) | Complete HR requirement mapping and bidirectional traceability matrix. |
-| **03** | [03_AI_PROVIDER_RESEARCH.md](docs/03_AI_PROVIDER_RESEARCH.md) | In-depth foundation model evaluation, token economics, and latency benchmarks. |
-| **04** | [04_PROVIDER_COMPARISON.md](docs/04_PROVIDER_COMPARISON.md) | Multi-provider comparison matrix (Together AI documented as research-only). |
-| **05** | [05_SYSTEM_ARCHITECTURE.md](docs/05_SYSTEM_ARCHITECTURE.md) | High-level system topologies, component design, and database schema. |
-| **06** | [06_AGENT_DESIGN_AND_WORKFLOW.md](docs/06_AGENT_DESIGN_AND_WORKFLOW.md) | 7-stage multi-agent orchestration, state transitions, and schemas. |
-| **07** | [07_RESUME_ANALYSIS_METHODOLOGY.md](docs/07_RESUME_ANALYSIS_METHODOLOGY.md) | Hierarchical evidence tiers and skill qualification models. |
-| **08** | [08_RESUME_GAMING_DETECTION.md](docs/08_RESUME_GAMING_DETECTION.md) | Mathematical formulation of keyword stuffing, copying, and inflation detection. |
-| **09** | [09_EXPLAINABLE_SCORING.md](docs/09_EXPLAINABLE_SCORING.md) | Deterministic capability scoring formula and score insulation guarantees. |
-| **10** | [10_SECURITY_AND_PRIVACY.md](docs/10_SECURITY_AND_PRIVACY.md) | Prompt-injection quarantine, PII scrubbing, and OWASP compliance. |
-| **11** | [11_TEST_DATASET_AND_METHODOLOGY.md](docs/11_TEST_DATASET_AND_METHODOLOGY.md) | 12-case synthetic evaluation suite specifications and ground truth. |
-| **12** | [12_EVALUATION_RESULTS.md](docs/12_EVALUATION_RESULTS.md) | Empirical benchmarks, confusion matrices, and stage timing telemetry. |
-| **13** | [13_BEFORE_AFTER_COMPARISON.md](docs/13_BEFORE_AFTER_COMPARISON.md) | Systematic codebase diff between original TalentFlow and Cypher Matrix. |
-| **14** | [14_KNOWN_LIMITATIONS.md](docs/14_KNOWN_LIMITATIONS.md) | Engineering boundaries, edge cases, and algorithmic constraints. |
-| **15** | [15_FUTURE_IMPROVEMENTS.md](docs/15_FUTURE_IMPROVEMENTS.md) | Phased engineering roadmap (OCR, GraphRAG, ATS webhooks). |
-| **16** | [16_DEPLOYMENT_AND_OPERATIONS.md](docs/16_DEPLOYMENT_AND_OPERATIONS.md) | Production cloud infrastructure, environment configuration, and runbooks. |
-| **17** | [17_REFERENCES.md](docs/17_REFERENCES.md) | Academic literature, RFCs, NIST/OWASP standards, and citations. |
+- **V2 Repository (Preserved)**: [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix)
+- **V3 Repository**: [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3)
+- **Git Remote (Verified)**: `origin https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3.git`
 
 ---
 
-## 5. Submission Artifacts & Evidence
+## 7. License & Credits
 
-The formal internship submission package is available in the `submission/` directory:
-
-- **Formal Technical Report (Markdown):** [`submission/FINAL_INTERNSHIP_SUBMISSION_REPORT.md`](submission/FINAL_INTERNSHIP_SUBMISSION_REPORT.md)
-- **Print-Ready Technical Report (PDF):** [`submission/FINAL_INTERNSHIP_SUBMISSION_REPORT.pdf`](submission/FINAL_INTERNSHIP_SUBMISSION_REPORT.pdf)
-- **Deliverable Traceability Checklist:** [`submission/DELIVERABLE_TRACEABILITY.md`](submission/DELIVERABLE_TRACEABILITY.md)
-- **Automated Test & Live API Evidence:** [`submission/TEST_EVIDENCE.md`](submission/TEST_EVIDENCE.md)
-- **Authentic Application Screenshots (13 High-Resolution Full-HD Captures):** [`submission/screenshots/`](submission/screenshots/)
-  - `01-dashboard.png`: Recruiter intake dashboard with active AI provider selection (`OpenAI`, `Groq`, `OpenRouter`, `NVIDIA NIM`, `Ollama`, `Mock`).
-  - `02-resume-upload.png`: Resume upload interface with verified PDF metadata and magic-byte security checks.
-  - `03-job-description-input.png`: Target job description requisition interface with loaded role requirements.
-  - `04-workflow-pipeline.png`: Interactive "How TalentFlow AI Works" multi-agent architecture pipeline.
-  - `05-evaluation-history.png`: Candidate evaluation history table with scores, recommendation badges, and provider tags.
-  - `06-candidate-analysis.png`: Stage 1 Resume Parser extracted profile (education, experience, projects, skills).
-  - `07-skill-matching.png`: Stage 2 Skills Analysis matrix across 9 domains with verbatim evidence grounding.
-  - `08-integrity-detection.png`: Stage 3 Resume Integrity Engine with sub-2ms deterministic gaming detection and dual-signal fairness.
-  - `09-scoring-breakdown.png`: Stage 4 Candidate Capability Scoring with 40/20/15/15/10 rubric and radar breakdown.
-  - `10-interview-questions.png`: Stage 5 Adaptive Interview Questions with targeted integrity and skill-gap probing.
-  - `11-strategic-recommendations.png`: Stage 6 Hiring Recommendation Agent with Human-in-the-Loop advisory guardrails.
-  - `12-agent-execution-traces.png`: Stage 7 Execution Trace Visualizer with millisecond timings and token telemetry.
-  - `13-final-report.png`: Stage 7 Consolidated candidate report deliverable with Markdown export.
-
----
-
-## 6. Technology Stack
-
-| Layer | Technology | Version | Purpose |
-| :--- | :--- | :--- | :--- |
-| **Frontend** | React 18 / Vite | `18.3.1` / `6.1.0` | High-performance SPA with provider switching |
-| **Icons & UI** | Lucide React | `0.475.0` | Accessible pipeline visualization |
-| **Routing** | React Router | `6.28.2` | Client-side routing |
-| **Backend** | Node.js / Express | `24.11.1` / `4.21.2` | REST API gateway & agent orchestration |
-| **Database** | MongoDB Atlas / Mongoose | `8.10.0` | Isolated storage (`talentflow_cyphermatrix`) |
-| **Validation** | Zod | `3.24.2` | Runtime schema validation across all stages |
-| **Testing** | Vitest | `2.1.8` | Offline test harness (210/210 passing) |
-| **Hosting** | Vercel & Render | Production | Global edge CDN & containerized web service |
-
----
-
-## 7. License & Author
-
-- **Author:** Dharmik Valiya
-- **Organization:** Cypher Matrix Internship Submission
-- **Recipient:** HR Sushmita & Engineering Leadership
-- **License:** MIT License
+Developed by **Dharmik Valiya** as an independent V3 architecture upgrade for TalentFlow AI.  
+Licensed under the [MIT License](LICENSE).

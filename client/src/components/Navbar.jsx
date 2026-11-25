@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Bot, PlayCircle, History, BookOpen, ChevronDown, Check, Zap, Cpu, Globe, Shield } from 'lucide-react';
+import { Bot, PlayCircle, History, BookOpen, ChevronDown, Check, Zap, Cpu, Globe, Shield, GitCompare, Home, Sparkles } from 'lucide-react';
 import { getHealthStatus, updateActiveProvider } from '../services/api';
 
 const QUICK_PROVIDERS = [
@@ -94,7 +94,7 @@ export default function Navbar() {
   };
 
   const isMock = health?.environment?.llmMockMode;
-  const currentProvider = (health?.environment?.configuredProvider || 'OPENAI').toUpperCase();
+  const currentProvider = (health?.environment?.configuredProvider || 'MOCK').toUpperCase();
   const currentModel = health?.environment?.modelConfigured || '';
 
   return (
@@ -102,16 +102,34 @@ export default function Navbar() {
       <div className="navbar">
         <div className="navbar-inner">
           <NavLink to="/" className="brand">
-            <div className="brand-icon">
+            <div className="brand-icon" style={{ background: 'linear-gradient(135deg, #4f46e5, #06b6d4)' }}>
               <Bot size={20} />
             </div>
-            <span>TalentFlow AI</span>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontWeight: 800 }}>TalentFlow AI</span>
+                <span style={{ fontSize: '0.65rem', padding: '1px 5px', borderRadius: '4px', background: '#4f46e5', color: '#fff', fontWeight: 700 }}>
+                  V3
+                </span>
+              </div>
+              <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Parallel DAG Pipeline</span>
+            </div>
           </NavLink>
 
           <nav className="nav-links">
             <NavLink to="/" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} end>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <PlayCircle size={16} /> New Analysis
+                <Home size={16} /> Home
+              </span>
+            </NavLink>
+            <NavLink to="/app" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <PlayCircle size={16} /> Workspace
+              </span>
+            </NavLink>
+            <NavLink to="/compare" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <GitCompare size={16} /> Compare Lab
               </span>
             </NavLink>
             <NavLink to="/history" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
@@ -121,7 +139,7 @@ export default function Navbar() {
             </NavLink>
             <NavLink to="/how-it-works" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <BookOpen size={16} /> How It Works
+                <BookOpen size={16} /> Architecture
               </span>
             </NavLink>
 
@@ -187,8 +205,6 @@ export default function Navbar() {
                             fontSize: '0.82rem',
                             textAlign: 'left'
                           }}
-                          onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = '#21262d'; }}
-                          onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <Icon size={16} color={qp.id === 'mock' ? '#f0883e' : '#3fb950'} />

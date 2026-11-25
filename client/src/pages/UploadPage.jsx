@@ -284,10 +284,10 @@ export default function UploadPage() {
     <div style={{ maxWidth: '900px', margin: '0 auto' }}>
       <div style={{ marginBottom: '2rem', textAlign: 'center' }}>
         <h1 style={{ fontSize: '2rem', fontWeight: '700', marginBottom: '0.5rem', color: 'var(--text-main)' }}>
-          Autonomous Recruitment Pipeline
+          Recruiter Workspace — V3 Parallel DAG
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '1.05rem', maxWidth: '640px', margin: '0 auto' }}>
-          Upload a candidate resume and target job description to trigger our 6-stage AI agent evaluation workflow.
+          Upload a candidate resume and target job description to trigger our 7-stage concurrent AI agent evaluation workflow.
         </p>
       </div>
 
@@ -365,7 +365,14 @@ export default function UploadPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <FileText size={24} color="var(--primary)" />
                 <div>
-                  <div style={{ fontWeight: '600', fontSize: '0.95rem' }}>{candidate.fileName}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontWeight: '600', fontSize: '0.95rem' }}>{candidate.fileName}</span>
+                    {candidate.versionNumber && (
+                      <span style={{ background: '#4f46e5', color: '#fff', fontSize: '0.72rem', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                        Version {candidate.versionNumber}
+                      </span>
+                    )}
+                  </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                     {candidate.pageCount} page(s) • {candidate.charCount} characters extracted
                   </div>
