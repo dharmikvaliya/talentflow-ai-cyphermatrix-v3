@@ -1,26 +1,23 @@
 # TalentFlow AI V3 — Enterprise Multi-Agent Recruitment Automation Pipeline
 ## Parallel DAG Architecture, Multi-Tenant Database Isolation, Adversarial Prompt-Injection Defense & Recruiter Trial Sandbox
 
-[![Test Suite](https://img.shields.io/badge/Tests-251%2F251%20Passing%20(100%25)-success?style=for-the-badge&logo=vitest)](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md)
+[![Test Suite](https://img.shields.io/badge/Tests-251%2F251%20Passing%20(33%20Suites)-success?style=for-the-badge&logo=vitest)](docs/product/V3_IMPLEMENTATION_REPORT.md)
 [![Architecture](https://img.shields.io/badge/Architecture-Parallel%20DAG%20Orchestrator-indigo?style=for-the-badge&logo=diagramsdotnet)](docs/architecture/DEPENDENCY_GRAPH_AND_DAG.md)
 [![Database Isolation](https://img.shields.io/badge/Database-talentflow__cyphermatrix__v3-teal?style=for-the-badge&logo=mongodb)](docs/architecture/DATABASE_MODELS_AND_ISOLATION.md)
 [![Security Hardened](https://img.shields.io/badge/Security-Nonced%20Boundaries%20%2B%20Veto%20Guardrail-red?style=for-the-badge&logo=shield)](docs/security/PROMPT_INJECTION_DEFENSE.md)
-[![License](https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge)](LICENSE)
 
 ---
 
 ## 1. Executive Summary
 
-TalentFlow AI V3 represents an independent architectural evolution over V2. While V2 proved the viability of a sequential 7-stage automated recruitment workflow, it suffered from linear latency bottlenecks, flat candidate data models without version tracking, basic heuristic boundaries against prompt injections, and lack of a public-facing conversion funnel.
+TalentFlow AI V3 is an enterprise-hardened evolution of TalentFlow AI V2 (`TalentFlow-AI-CypherMatrix`). It introduces:
 
-TalentFlow AI V3 introduces:
-1. **Concurrent Directed Acyclic Graph (DAG) Orchestrator**: Replaces linear waterfall execution with bounded parallel analysis branches (Skills Matcher & Resume Integrity Engine execute concurrently), delivering a **35%–50% reduction in processing latency**.
-2. **Strict Multi-Tenant Database Isolation**: Operates exclusively in the `talentflow_cyphermatrix_v3` namespace on MongoDB Atlas, ensuring zero write leakage into V2 collections or production data.
-3. **Decoupled Entity-Version Data Management**: Separates persistent `Candidate` identity from immutable `ResumeVersion` submissions. Supports `new_version` (with automated skills/experience diffing) and `replace` strategies with **zero stale array leakage**.
-4. **Defense-in-Depth Adversarial Prompt Injection Defense**: Treats both resume text AND job descriptions as untrusted data. Encapsulates inputs within high-entropy nonced delimiters, validates all model outputs through strict Zod schemas, and insulates deterministic 100-point scoring with hard-coded veto guardrails (<45 strictly prevents "Hire").
-5. **Recruiter-First Public Landing Page & Trial Demo Sandbox**: Features a public landing page (`/`), interactive sandbox (`/demo`) with server-selected provider and rate limits, and guided workspace (`/app`).
-6. **Hardened Evidence-Driven Scoring (`v3.1`) & GitHub Verification**: Returns `insufficient_evidence` when required extractions are missing, merges overlapping dated roles while evaluating internships separately, gates project points on relevant evidence, and verifies candidate-supplied public GitHub `README.md` / `package.json` claims without penalizing missing/private repos.
-7. **Enterprise RBAC, Registration Approval & Security Holds**: Enforces a 4-role matrix (`ADMIN`, `RECRUITER`, `HIRING_MANAGER`, `REVIEWER`) with organization & job-assignment scoping, Admin approval workflow for new Recruiter/HR/Reviewer registrations (`/api/admin/users/:id/approve`), and backend clearance holds (`/runs/:id/security-review`) for `BLOCKED` prompt-injection submissions.
+1. **Concurrent Directed Acyclic Graph (DAG) Orchestrator**: Replaces sequential execution after resume parsing with four concurrent branches — `skillsAnalysis`, `resumeIntegrity`, `verifyRepository` (GitHub evidence verification), and `draft` (PII-masked `draftQuestions`) — collected via `Promise.all` with per-branch error handling. In the committed 3-iteration benchmark ([EMPIRICAL_BENCHMARK_RESULTS.json](docs/testing/EMPIRICAL_BENCHMARK_RESULTS.json)), parallel execution recorded **4% lower overall pipeline median latency** (`36,135 ms` vs `37,558 ms`) and **2% lower Stage 2 analysis phase median latency** (`12,101 ms` vs `12,349 ms`) with `0%` failure rate.
+2. **Strict Multi-Tenant Database Isolation**: Operates exclusively in the `talentflow_cyphermatrix_v3` namespace on MongoDB Atlas, ensuring zero write leakage into V2 collections.
+3. **Decoupled Entity-Version Data Management**: Separates persistent `Candidate` identity from immutable `ResumeVersion` submissions (`jobId`, `resumeVersionId`, and `parsedProfile` stored per revision) with zero stale array leakage when reopening or retrying earlier revisions.
+4. **Hardened Evidence-Driven Scoring (`v3.1`) & GitHub Verification**: Returns `insufficient_evidence` (`totalScore: null`) when required extraction is missing, separates absent preferred requirements (`not_applicable`), computes experience from merged dated roles while evaluating internships separately, gates project points on relevant evidence, and verifies candidate-supplied public GitHub `README.md` / `package.json` claims without penalizing missing or private repositories (`unverified`).
+5. **Defense-in-Depth Prompt Injection Defense**: Wraps untrusted resume and job description inputs in high-entropy nonced boundaries, validates model outputs through Zod schemas, enforces deterministic veto guardrails, and places `BLOCKED` submissions under a backend review hold (`/runs/:id/security-review`) before approval.
+6. **Enterprise RBAC, Registration Approval & Guided Trial**: Enforces a 4-role matrix (`ADMIN`, `RECRUITER`, `HIRING_MANAGER`, `REVIEWER`) with organization and job-assignment scoping, Admin approval for new Recruiter/HR/Reviewer registrations (`/api/admin/users/:id/approve`), a public landing page (`/`), and a `/demo` trial sandbox.
 
 ---
 
@@ -35,14 +32,18 @@ flowchart TD
     classDef terminal fill:#dc2626,stroke:#b91c1c,stroke-width:2px,color:#fff;
 
     Start([Incoming Resume PDF & Job Description]) --> S1[Stage 1: Resume Parser Agent]:::root
-    
-    subgraph ParallelPhase ["Concurrent Analysis Phase (Bounded Concurrency = 2)"]
-        S1 --> S2A[Stage 2A: Skills & Requirements Matcher]:::parallel
-        S1 --> S2B[Stage 2B: Resume Integrity & Injection Guard]:::parallel
+
+    subgraph ParallelPhase ["Concurrent Post-Parser Phase (Promise.all + per-branch settled wrapper)"]
+        S1 --> S2A[Skills & Requirements Matcher]:::parallel
+        S1 --> S2B[Resume Integrity & Injection Guard]:::parallel
+        S1 --> S2C[GitHub Repository Verification]:::parallel
+        S1 --> S2D[Masked Draft Questions]:::parallel
     end
 
-    S2A --> Barrier{{Join & Validate All Parallel Results}}:::barrier
+    S2A --> Barrier{{Join & Validate Branch Outcomes}}:::barrier
     S2B --> Barrier
+    S2C --> Barrier
+    S2D --> Barrier
 
     Barrier --> S3[Stage 3: Deterministic Candidate Scoring Engine]:::barrier
     S3 --> S4[Stage 4: Targeted Interview Question Generator]:::downstream
@@ -60,33 +61,33 @@ flowchart TD
 talentflow-ai-cyphermatrix-v3/
 ├── client/                     # Vite + React 18 Frontend
 │   ├── src/
-│   │   ├── components/         # PipelineView (DAG), FinalReportTab, Navbar, etc.
-│   │   ├── pages/              # LandingPage, UploadPage, ComparePage, RunPage, HistoryPage
-│   │   └── services/           # Axios API client with trial & version endpoints
+│   │   ├── components/         # PipelineView (DAG), SkillsTab, FeedbackTab, FinalReportTab, UI primitives
+│   │   ├── pages/              # LandingPage, DemoPage, AuthPage, UploadPage, ComparePage, RunPage, AdminPage
+│   │   └── services/           # Axios API client with auth, trial, admin & version endpoints
 │   ├── index.html
 │   └── vite.config.js
 ├── server/                     # Node.js + Express Backend
 │   ├── src/
 │   │   ├── agents/             # Parser, Skills, Scoring, Questions, Recommendation agents
-│   │   ├── config/             # DB connection, Scoring Rubric, LLM Providers
-│   │   ├── controllers/        # Candidates, Runs, Trial controllers
-│   │   ├── models/             # Candidate, ResumeVersion, WorkflowRun (Mongoose)
-│   │   ├── routes/             # candidates, runs, trial, health routes
-│   │   ├── services/           # UntrustedContent, LLM, PDF extraction, Integrity services
-│   │   ├── tests/              # 30 Vitest suites covering regression, security & DAG
+│   │   ├── config/             # DB connection, Scoring Rubric (v3.1), Permissions, LLM Providers
+│   │   ├── controllers/        # Auth, Admin, Jobs, Candidates, Runs, Trial, Feedback controllers
+│   │   ├── models/             # Candidate, ResumeVersion, WorkflowRun, User, Job, Feedback, AuditLog
+│   │   ├── routes/             # auth, admin, jobs, candidates, runs, trial, feedback, health routes
+│   │   ├── services/           # UntrustedContent, PromptInjection, Access, RepositoryEvidence, LLM, PDF, Integrity
+│   │   ├── tests/              # 33 Vitest suites (251 tests) covering regression, security, RBAC & DAG
 │   │   ├── validators/         # Zod schemas for agent outputs and API requests
 │   │   └── workflows/          # Parallel DAG recruitment orchestrator
 │   └── package.json
-├── docs/                       # Comprehensive Engineering Documentation
+├── docs/                       # Engineering & Product Documentation
 │   ├── architecture/           # V2 vs V3 comparison, DAG design, DB isolation
 │   ├── security/               # Prompt injection defense & threat model
 │   ├── parallel-processing/    # DAG orchestrator & concurrency policies
-│   ├── product/                # Product specifications & UX design
-│   └── testing/                # Test reports & empirical benchmark metrics
+│   ├── product/                # Implementation report, user/admin manual, evaluator guides
+│   └── testing/                # Test reports & EMPIRICAL_BENCHMARK_RESULTS.json
 ├── samples/                    # Synthetic evaluation resumes & fixtures
 ├── submission/                 # Historical submission artifacts & screenshots
 ├── .env.example                # Sanitized environment configuration template
-├── .gitignore                  # Strict secret and credential exclusion rules
+├── .gitignore                  # Secret and credential exclusion rules
 ├── package.json                # Workspace root
 └── README.md                   # Project overview & documentation
 ```
@@ -96,40 +97,69 @@ talentflow-ai-cyphermatrix-v3/
 ## 4. Key Feature Highlights
 
 ### A. Parallel DAG Processing
-- Concurrently executes Stage 2A (`skillsAnalysis`) and Stage 2B (`resumeIntegrity`) once Stage 1 completes.
-- Wrapped in configurable timeouts (`STAGE_TIMEOUT_MS = 60000`) and managed with `Promise.allSettled`.
-- Synchronization barrier guarantees deterministic scoring occurs only after both parallel branches validate.
+- After Stage 1 (`resumeParser`) completes, four branches run concurrently: `skillsAnalysis`, `resumeIntegrity`, `verifyRepository` (GitHub evidence verification), and `draft` (PII-masked `draftQuestions`).
+- Outcomes are collected with `Promise.all(branches.map(settled))`, preserving per-branch failure isolation (`unavailableIntegrity`, `unverified` repository status, or withheld scoring on extraction failure) and configurable timeouts (`STAGE_TIMEOUT_MS = 60000`).
 
 ### B. MongoDB Database Isolation
 - Explicit connection override: `MONGODB_DB_NAME=talentflow_cyphermatrix_v3`.
-- Tested and verified: writes in V3 never bleed into V2 collections or pollute historical data.
+- Tested and verified (`node server/src/scripts/verifyDbIsolation.js`): writes in V3 stay isolated from V2 collections.
 
 ### C. Resume Versioning & Stale Array Prevention
-- Persistent `Candidate` identity linked to multiple immutable `ResumeVersion` snapshots.
-- Version comparison endpoint (`GET /api/candidates/:id/versions/:v1/compare/:v2`) computes delta: added skills, dropped skills, role changes, and score variance.
-- Re-analyzing new versions starts from a clean profile without dirty array merging.
+- Persistent `Candidate` identity linked to immutable `ResumeVersion` snapshots (`jobId`, `resumeVersionId`, `parsedProfile`).
+- Re-analyzing or retrying earlier revisions preserves each revision's own experience and project history without cross-version leakage.
 
-### D. Multi-Layer Prompt Injection Defense
+### D. Multi-Layer Prompt Injection Defense & Security Holds
 - **Dynamic Nonce Boundaries**: Untrusted resume and job descriptions are wrapped with random 16-hex nonces:
   `<UNTRUSTED_CANDIDATE_RESUME_nonce_xxxx> ... </UNTRUSTED_CANDIDATE_RESUME_nonce_xxxx>`
 - **Special Token Sanitization**: Neutralizes ChatML `<|im_start|>`, `<|im_end|>` and LLaMA `[INST]` delimiters.
-- **Deterministic Veto**: Hard-coded scoring guardrail clamps recommendations to `No Hire` when score < 45, completely overriding any adversarial instruction inside the resume.
+- **Deterministic Veto & Review Hold**: Clamps recommendations when score thresholds fail and enforces a backend security review hold (`/runs/:id/security-review`) on `BLOCKED` submissions before shortlisting.
 
-### E. Public Landing Page & Sandbox Trial
-- Recruiter-centric public landing page with "How It Works" 4-step walkthrough.
-- Interactive sandbox with pre-loaded profiles (Senior Full-Stack Engineer, Keyword-Stuffed Resume, Adversarial Injection Resume).
-- Server-side rate limiting (5 analyses/day per IP) and locked mock inference mode to safeguard live API credits.
+### E. Public Landing Page & Sandbox Trial (`/demo`)
+- Recruiter-centric public landing page (`/`) and interactive trial sandbox (`/demo`).
+- Visitors can paste a **custom résumé**, **custom job description**, or **both** (minimum **20 trimmed characters** per custom field), or select a preloaded sample for either field.
+- The server selects the active trial provider (`trialSettings.trialProvider`, defaulting to `mock`) and enforces per-IP rate limiting.
 
 ---
 
-## 5. Verification & Testing Instructions
+## 5. Local Setup (Quick Start)
+
+Run these commands from the repository root (`talentflow-ai-cyphermatrix-v3/`):
+
+1. **Install dependencies:**
+   ```bash
+   npm ci
+   ```
+2. **Configure server environment (`server/.env`):**
+   ```bash
+   cp .env.example server/.env
+   ```
+   Edit `server/.env` and set:
+   - `MONGODB_URI=<your-mongodb-atlas-uri>`
+   - `MONGODB_DB_NAME=talentflow_cyphermatrix_v3`
+   - `JWT_SECRET=<your-long-random-jwt-secret>`
+   - `ADMIN_BOOTSTRAP_SECRET=<your-admin-bootstrap-secret>`
+   - `LLM_PROVIDER=mock` (or set a live provider key such as `OPENAI_API_KEY` with `LLM_MOCK=false`)
+3. **Start the full-stack development server:**
+   ```bash
+   npm run dev
+   ```
+   - Backend API: `http://localhost:5000/api/health`
+   - Frontend UI: `http://localhost:5173`
+4. **First-time Organization Admin setup:**
+   - Open `http://localhost:5173/auth` and click **First-time Organization Admin Setup**.
+   - Enter Name, Email, Password (min 6 chars), Organization ID (e.g., `org_default`), and the `ADMIN_BOOTSTRAP_SECRET` value from `server/.env`.
+   - New Recruiters, HR / Hiring Managers, and Employees / Reviewers who register via `/auth` remain in **Pending Approval** until an Admin approves them under **Admin → Users**.
+
+---
+
+## 6. Verification & Testing Instructions
 
 ### Run Backend Vitest Test Suite (Zero Dependencies / Offline Mock Ready)
 ```bash
-cd server
-npm test
+npm --prefix server test
 ```
-*Expected Result: 33 test files passed, 251 tests passed (100% pass rate).*
+*Expected Result: 33 test files passed, 251 tests passed (100% pass rate).*  
+*(Note: [docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md) records an earlier 30-file / 226-test milestone; [docs/product/V3_IMPLEMENTATION_REPORT.md](docs/product/V3_IMPLEMENTATION_REPORT.md) and the suite above reflect the current codebase.)*
 
 ### Verify Database Isolation
 ```bash
@@ -141,7 +171,7 @@ node server/src/scripts/verifyDbIsolation.js
 ```bash
 node server/src/scripts/benchmarkV2vsV3.js
 ```
-*Expected Result: Measures median execution times across sequential fallback vs parallel DAG.*
+*Expected Result: Measures median overall pipeline and Stage 2 analysis phase execution times across 3 iterations and writes `docs/testing/EMPIRICAL_BENCHMARK_RESULTS.json`.*
 
 ### Build Production Client Bundle
 ```bash
@@ -149,15 +179,9 @@ npm run build
 ```
 *Expected Result: Vite transforms and bundles the client into `client/dist`.*
 
-### Start Full-Stack Development Server
-```bash
-npm run dev
-```
-*Server runs on `http://localhost:5000`, Client runs on `http://localhost:5173`.*
-
 ---
 
-## 6. Documentation & Deployment
+## 7. Documentation & Deployment
 
 - **Complete V3 Implementation Report:** [docs/product/V3_IMPLEMENTATION_REPORT.md](docs/product/V3_IMPLEMENTATION_REPORT.md)
 - **Evaluator Manual (Aush Sir):** [docs/product/AUSH_SIR_EVALUATION_GUIDE.md](docs/product/AUSH_SIR_EVALUATION_GUIDE.md)
@@ -170,7 +194,6 @@ npm run dev
 
 ---
 
-## 7. License & Credits
+## 8. Credits
 
-Developed by **Dharmik Valiya** as an independent V3 architecture upgrade for TalentFlow AI.  
-Licensed under the [MIT License](LICENSE).
+Developed by **Dharmik Valiya** as an independent V3 architecture upgrade for TalentFlow AI.

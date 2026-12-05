@@ -9,9 +9,9 @@
 ## 1. Access & Evaluator Credentials
 
 ### Sign-In Credentials (Organization: `org_default`)
-- **Admin Email:** `admin@talentflow.ai`
-- **Admin Password:** `TalentFlow@Admin2026`
-- **Admin Bootstrap Secret (for initializing a brand-new organization's first Admin):** `TalentFlow-V3-Admin-Setup-2026`
+- **Admin Email:** `admin@talentflow.ai` (or your bootstrapped Admin email)
+- **Admin Password:** `<ADMIN_PASSWORD>` *(shared privately with the evaluator — never commit real passwords to git)*
+- **Admin Bootstrap Secret (for initializing a brand-new organization's first Admin):** `<ADMIN_BOOTSTRAP_SECRET>` *(matches `ADMIN_BOOTSTRAP_SECRET` in the server environment)*
 
 ### Local URLs
 - **Frontend:** `http://localhost:5173`
@@ -20,8 +20,8 @@
 ### Production Deployment (Render + Vercel)
 - **Backend (Render):** `https://talentflow-ai-cyphermatrix-v3.onrender.com`
 - **Required Render Environment Variables:**
-  - `JWT_SECRET=TalentFlow-V3-Auth-Signing-Key-2026`
-  - `ADMIN_BOOTSTRAP_SECRET=TalentFlow-V3-Admin-Setup-2026`
+  - `JWT_SECRET=<JWT_SECRET>`
+  - `ADMIN_BOOTSTRAP_SECRET=<ADMIN_BOOTSTRAP_SECRET>`
   - `MONGODB_DB_NAME=talentflow_cyphermatrix_v3`
   - `REQUIRE_AUTH=true`
 
@@ -30,7 +30,7 @@
 ## 2. Step-by-Step Evaluation Walkthrough
 
 ### A. Admin Login & Team Registration Approval
-1. Open `/auth` and sign in on the **Sign In** tab using `admin@talentflow.ai` / `TalentFlow@Admin2026`.
+1. Open `/auth` and sign in on the **Sign In** tab using `admin@talentflow.ai` and `<ADMIN_PASSWORD>`.
 2. In a separate tab/incognito window, open `/auth` → **Register** (`Request team account`) and register a new **Recruiter**, **HR / Hiring Manager**, or **Employee / Reviewer** under `org_default`.
 3. Try signing in immediately with that new user — login is **blocked** (`403 ACCOUNT_PENDING_APPROVAL`) until Admin approves them.
 4. In the Admin Dashboard (**Admin → Users**), locate the **Pending Registration Approvals** card and click **Approve** (or **Reject**).

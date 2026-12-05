@@ -5,9 +5,9 @@
 
 ### Admin Access for Evaluation
 - **Email:** `admin@talentflow.ai`
-- **Password:** `TalentFlow@Admin2026`
+- **Password:** `<ADMIN_PASSWORD>` *(shared privately)*
 - **Organization ID:** `org_default`
-- **Admin Bootstrap Secret:** `TalentFlow-V3-Admin-Setup-2026`
+- **Admin Bootstrap Secret:** `<ADMIN_BOOTSTRAP_SECRET>` *(set in server `.env` / Render Environment)*
 
 ### Key Improvements Implemented in V3
 1. **Scoring Fixes (`v3.1`):**
