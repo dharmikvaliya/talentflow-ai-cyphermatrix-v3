@@ -1,7 +1,7 @@
 # TalentFlow AI V3 — Enterprise Multi-Agent Recruitment Automation Pipeline
 ## Parallel DAG Architecture, Multi-Tenant Database Isolation, Adversarial Prompt-Injection Defense & Recruiter Trial Sandbox
 
-[![Test Suite](https://img.shields.io/badge/Tests-226%2F226%20Passing%20(100%25)-success?style=for-the-badge&logo=vitest)](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md)
+[![Test Suite](https://img.shields.io/badge/Tests-251%2F251%20Passing%20(100%25)-success?style=for-the-badge&logo=vitest)](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md)
 [![Architecture](https://img.shields.io/badge/Architecture-Parallel%20DAG%20Orchestrator-indigo?style=for-the-badge&logo=diagramsdotnet)](docs/architecture/DEPENDENCY_GRAPH_AND_DAG.md)
 [![Database Isolation](https://img.shields.io/badge/Database-talentflow__cyphermatrix__v3-teal?style=for-the-badge&logo=mongodb)](docs/architecture/DATABASE_MODELS_AND_ISOLATION.md)
 [![Security Hardened](https://img.shields.io/badge/Security-Nonced%20Boundaries%20%2B%20Veto%20Guardrail-red?style=for-the-badge&logo=shield)](docs/security/PROMPT_INJECTION_DEFENSE.md)
@@ -18,8 +18,9 @@ TalentFlow AI V3 introduces:
 2. **Strict Multi-Tenant Database Isolation**: Operates exclusively in the `talentflow_cyphermatrix_v3` namespace on MongoDB Atlas, ensuring zero write leakage into V2 collections or production data.
 3. **Decoupled Entity-Version Data Management**: Separates persistent `Candidate` identity from immutable `ResumeVersion` submissions. Supports `new_version` (with automated skills/experience diffing) and `replace` strategies with **zero stale array leakage**.
 4. **Defense-in-Depth Adversarial Prompt Injection Defense**: Treats both resume text AND job descriptions as untrusted data. Encapsulates inputs within high-entropy nonced delimiters, validates all model outputs through strict Zod schemas, and insulates deterministic 100-point scoring with hard-coded veto guardrails (<45 strictly prevents "Hire").
-5. **Recruiter-First Public Landing Page & Trial Demo Sandbox**: Features a public landing page with a 4-step workflow overview (Upload, Analyse, Review, Report), interactive sandbox with preloaded test cases (Senior Engineer, Keyword-Stuffed Resume, Adversarial Injection Resume), and server-side rate limits.
-6. **Enterprise Reporting & Recruiter Auditability**: Real-time parallel stage tracker, candidate comparison lab, recruiter notes with human-in-the-loop sign-off (`Approve`, `Reject`, `Escalate`), and multi-format export (Markdown, structured JSON, and PDF).
+5. **Recruiter-First Public Landing Page & Trial Demo Sandbox**: Features a public landing page (`/`), interactive sandbox (`/demo`) with server-selected provider and rate limits, and guided workspace (`/app`).
+6. **Hardened Evidence-Driven Scoring (`v3.1`) & GitHub Verification**: Returns `insufficient_evidence` when required extractions are missing, merges overlapping dated roles while evaluating internships separately, gates project points on relevant evidence, and verifies candidate-supplied public GitHub `README.md` / `package.json` claims without penalizing missing/private repos.
+7. **Enterprise RBAC, Registration Approval & Security Holds**: Enforces a 4-role matrix (`ADMIN`, `RECRUITER`, `HIRING_MANAGER`, `REVIEWER`) with organization & job-assignment scoping, Admin approval workflow for new Recruiter/HR/Reviewer registrations (`/api/admin/users/:id/approve`), and backend clearance holds (`/runs/:id/security-review`) for `BLOCKED` prompt-injection submissions.
 
 ---
 
@@ -128,7 +129,7 @@ talentflow-ai-cyphermatrix-v3/
 cd server
 npm test
 ```
-*Expected Result: 30 test files passed, 226 tests passed (100% pass rate).*
+*Expected Result: 33 test files passed, 251 tests passed (100% pass rate).*
 
 ### Verify Database Isolation
 ```bash
@@ -156,11 +157,16 @@ npm run dev
 
 ---
 
-## 6. GitHub Repository Information
+## 6. Documentation & Deployment
 
-- **V2 Repository (Preserved)**: [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix)
-- **V3 Repository**: [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3)
-- **Git Remote (Verified)**: `origin https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix-V3.git`
+- **Complete V3 Implementation Report:** [docs/product/V3_IMPLEMENTATION_REPORT.md](docs/product/V3_IMPLEMENTATION_REPORT.md)
+- **Evaluator Manual (Aush Sir):** [docs/product/AUSH_SIR_EVALUATION_GUIDE.md](docs/product/AUSH_SIR_EVALUATION_GUIDE.md)
+- **Short Summary for Evaluator:** [docs/product/AUSH_SIR_SHORT_SUMMARY.md](docs/product/AUSH_SIR_SHORT_SUMMARY.md)
+- **User & Admin Manual:** [docs/product/USER_AND_ADMIN_MANUAL.md](docs/product/USER_AND_ADMIN_MANUAL.md)
+- **V2 Repository (Preserved):** [https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix](https://github.com/dharmikvaliya/TalentFlow-AI-CypherMatrix)
+- **V3 Repository:** [https://github.com/dharmikvaliya/talentflow-ai-cyphermatrix-v3](https://github.com/dharmikvaliya/talentflow-ai-cyphermatrix-v3)
+- **Backend Deployment (Render):** `https://talentflow-ai-cyphermatrix-v3.onrender.com` (`rootDir: server`, `MONGODB_DB_NAME=talentflow_cyphermatrix_v3`, `REQUIRE_AUTH=true`, requires `JWT_SECRET` and `ADMIN_BOOTSTRAP_SECRET`)
+- **Frontend Deployment (Vercel):** `client/` built with `VITE_API_URL=https://talentflow-ai-cyphermatrix-v3.onrender.com`
 
 ---
 

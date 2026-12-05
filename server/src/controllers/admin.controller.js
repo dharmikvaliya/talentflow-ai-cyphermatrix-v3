@@ -23,6 +23,7 @@ function sanitizeAdminUser(u) {
     organizationId: u.organizationId || 'org_default',
     assignedJobIds: u.assignedJobIds || [],
     isActive: u.isActive !== false,
+    approvalStatus: u.approvalStatus || (u.isActive === false ? 'PENDING' : 'APPROVED'),
     lastLoginAt: u.lastLoginAt || null,
     createdAt: u.createdAt
   };
@@ -78,7 +79,8 @@ export async function createUser(req, res, next) {
         role: assignedRole,
         organizationId: orgId,
         assignedJobIds: jobIds,
-        isActive: true
+        isActive: true,
+        approvalStatus: 'APPROVED'
       });
     } else {
       const id = `mem_user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -91,6 +93,7 @@ export async function createUser(req, res, next) {
         organizationId: orgId,
         assignedJobIds: jobIds,
         isActive: true,
+        approvalStatus: 'APPROVED',
         createdAt: new Date().toISOString()
       };
       memoryUsers.set(id, newUser);
@@ -126,10 +129,19 @@ export async function updateUser(req, res, next) {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Cross-organization access denied.' } });
     }
 
-    const { role, isActive, assignedJobIds, name } = req.body;
+    const { role, isActive, assignedJobIds, name, approvalStatus } = req.body;
     if (name) targetUser.name = String(name).trim();
     if (role && Object.values(ROLES).includes(role)) targetUser.role = role;
-    if (typeof isActive === 'boolean') targetUser.isActive = isActive;
+    if (typeof isActive === 'boolean') {
+      targetUser.isActive = isActive;
+      if (isActive && targetUser.approvalStatus === 'PENDING') {
+        targetUser.approvalStatus = 'APPROVED';
+      }
+    }
+    if (['PENDING', 'APPROVED', 'REJECTED'].includes(approvalStatus)) {
+      targetUser.approvalStatus = approvalStatus;
+      targetUser.isActive = approvalStatus === 'APPROVED';
+    }
     if (Array.isArray(assignedJobIds)) targetUser.assignedJobIds = assignedJobIds;
 
     if (mongoose.connection.readyState === 1 && typeof targetUser.save === 'function') {
@@ -152,6 +164,53 @@ export async function updateUser(req, res, next) {
   } catch (err) {
     next(err);
   }
+}
+
+async function applyApprovalDecision(req, res, next, status) {
+  try {
+    const { id } = req.params;
+    const targetUser = await findUserById(id);
+    if (!targetUser) {
+      return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'User not found.' } });
+    }
+    if ((targetUser.organizationId || 'org_default') !== (req.user.organizationId || 'org_default')) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Cross-organization access denied.' } });
+    }
+
+    targetUser.approvalStatus = status;
+    targetUser.isActive = status === 'APPROVED';
+    if (req.body?.role && Object.values(ROLES).includes(req.body.role)) {
+      targetUser.role = req.body.role;
+    }
+
+    if (mongoose.connection.readyState === 1 && typeof targetUser.save === 'function') {
+      await targetUser.save();
+    }
+
+    await recordAuditLog({
+      organizationId: req.user.organizationId || 'org_default',
+      actorId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      action: status === 'APPROVED' ? 'ADMIN_USER_APPROVED' : 'ADMIN_USER_REJECTED',
+      resourceType: 'User',
+      resourceId: id,
+      details: { targetEmail: targetUser.email, role: targetUser.role, approvalStatus: status },
+      ipAddress: req.ip
+    });
+
+    return res.json({ user: sanitizeAdminUser(targetUser) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function approveUser(req, res, next) {
+  return applyApprovalDecision(req, res, next, 'APPROVED');
+}
+
+export function rejectUser(req, res, next) {
+  return applyApprovalDecision(req, res, next, 'REJECTED');
 }
 
 export async function getRolesMatrix(req, res) {

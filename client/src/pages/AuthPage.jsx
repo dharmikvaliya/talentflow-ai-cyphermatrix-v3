@@ -17,6 +17,7 @@ export default function AuthPage() {
   const [bootstrapSecret, setBootstrapSecret] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   const { login, register, bootstrapAdmin } = useAuth();
   const navigate = useNavigate();
@@ -24,17 +25,26 @@ export default function AuthPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSubmitting(true);
 
     try {
       if (mode === 'login') {
         await login(email, password);
+        navigate('/app');
       } else if (mode === 'register') {
-        await register({ name, email, password, role });
+        const res = await register({ name, email, password, role, organizationId });
+        if (res?.pendingApproval) {
+          setMode('login');
+          setPassword('');
+          setNotice(res.message || 'Registration submitted. An administrator must approve your account before you can sign in.');
+        } else {
+          navigate('/app');
+        }
       } else {
         await bootstrapAdmin({ name, email, password, organizationId, bootstrapSecret });
+        navigate('/app');
       }
-      navigate('/app');
     } catch (err) {
       setError(err.message || 'Authentication failed.');
     } finally {
@@ -94,19 +104,24 @@ export default function AuthPage() {
               {mode === 'login'
                 ? 'Sign in to your workspace'
                 : mode === 'register'
-                  ? 'Create a workspace'
+                  ? 'Request team account'
                   : 'Bootstrap Organization Admin'}
             </h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
               {mode === 'login'
                 ? 'Access assigned jobs, candidate scorecards, and evaluation reports.'
                 : mode === 'register'
-                  ? 'Create a separate workspace. An existing team’s admin can add members from its Users page.'
+                  ? 'Register as a Recruiter, HR / Hiring Manager, or Employee / Reviewer. An Admin must approve your account before you can sign in.'
                   : 'Securely initializes the first Admin account for an organization.'}
             </p>
           </div>
 
           {error && <ErrorState message={error} />}
+          {notice && (
+            <div className="alert alert-info" role="status" style={{ marginBottom: '16px' }}>
+              {notice}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit}>
             {mode !== 'login' && (
@@ -161,13 +176,13 @@ export default function AuthPage() {
                   onChange={(e) => setRole(e.target.value)}
                 >
                   <option value="RECRUITER">Recruiter</option>
-                  <option value="HIRING_MANAGER">Hiring Manager</option>
-                  <option value="REVIEWER">Reviewer</option>
+                  <option value="HIRING_MANAGER">HR / Hiring Manager</option>
+                  <option value="REVIEWER">Employee / Reviewer</option>
                 </select>
               </div>
             )}
 
-            {mode === 'bootstrap' && (
+            {(mode === 'bootstrap' || mode === 'register') && (
               <div className="form-group">
                 <label className="form-label" htmlFor="auth-org">Organization ID</label>
                 <input
@@ -189,7 +204,7 @@ export default function AuthPage() {
                   type="password"
                   value={bootstrapSecret}
                   onChange={(e) => setBootstrapSecret(e.target.value)}
-                  placeholder="Optional unless ADMIN_BOOTSTRAP_SECRET is set"
+                  placeholder="Enter server ADMIN_BOOTSTRAP_SECRET"
                 />
               </div>
             )}

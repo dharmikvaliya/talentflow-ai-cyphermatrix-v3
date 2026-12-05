@@ -120,7 +120,11 @@ describe('signed-in recruiter workflow', () => {
     }
     recruiter = (await json('/auth/login', null, 'POST', credentials('recruiter@a.test'))).token;
     colleague = (await json('/auth/login', null, 'POST', credentials('colleague@a.test'))).token;
-    other = (await json('/auth/register', null, 'POST', { ...credentials('other@b.test'), organizationId: 'org_A' })).token;
+    const adminB = (await json('/auth/bootstrap-admin', null, 'POST', {
+      ...credentials('admin@b.test'), organizationId: 'org_B', bootstrapSecret: 'mentor-test-secret'
+    })).token;
+    await json('/admin/users', adminB, 'POST', { ...credentials('other@b.test'), role: 'RECRUITER' });
+    other = (await json('/auth/login', null, 'POST', credentials('other@b.test'))).token;
     job = (await json('/jobs', recruiter, 'POST', { title: 'Senior engineer', description })).job._id;
   });
   afterAll(async () => {

@@ -3,6 +3,8 @@ import {
   listAdminUsers,
   createAdminUser,
   updateAdminUser,
+  approveAdminUser,
+  rejectAdminUser,
   getRolesMatrix,
   getAuditLogs,
   getSystemMonitoring,
@@ -101,6 +103,28 @@ export default function AdminPage({ section = 'users' }) {
     }
   };
 
+  const handleApproveUser = async (id) => {
+    setError(null);
+    try {
+      await approveAdminUser(id);
+      setSuccessMsg('Registration approved. The user can now sign in.');
+      loadSection();
+    } catch (err) {
+      setError(err.message || 'Failed to approve registration.');
+    }
+  };
+
+  const handleRejectUser = async (id) => {
+    setError(null);
+    try {
+      await rejectAdminUser(id);
+      setSuccessMsg('Registration rejected.');
+      loadSection();
+    } catch (err) {
+      setError(err.message || 'Failed to reject registration.');
+    }
+  };
+
   const handleSaveTrial = async (e) => {
     e.preventDefault();
     setError(null);
@@ -139,6 +163,48 @@ export default function AdminPage({ section = 'users' }) {
             <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>User Management</h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Create, assign roles, and activate or deactivate organization accounts.</p>
           </div>
+
+          {(() => {
+            const pendingUsers = users.filter((u) => u.approvalStatus === 'PENDING');
+            if (pendingUsers.length === 0) return null;
+            return (
+              <div className="card" style={{ marginBottom: 0, borderColor: 'var(--primary)' }}>
+                <div className="card-header">
+                  <h2 className="card-title">Pending Registration Approvals</h2>
+                  <StatusBadge status="warning" label={`${pendingUsers.length} Pending`} />
+                </div>
+                <div className="table-responsive">
+                  <table className="custom-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Requested Role</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pendingUsers.map((u) => (
+                        <tr key={u.id}>
+                          <td style={{ fontWeight: 600 }}>{u.name}</td>
+                          <td>{u.email}</td>
+                          <td><StatusBadge status="primary" label={u.role} /></td>
+                          <td style={{ display: 'flex', gap: '8px' }}>
+                            <Button size="sm" onClick={() => handleApproveUser(u.id)}>
+                              Approve
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => handleRejectUser(u.id)}>
+                              Reject
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
           <form onSubmit={handleCreateUser} className="card" style={{ marginBottom: 0 }}>
             <div className="card-header"><h2 className="card-title">Add Organization User</h2></div>
@@ -187,15 +253,47 @@ export default function AdminPage({ section = 'users' }) {
                           <option value="REVIEWER">REVIEWER</option>
                         </select>
                       </td>
-                      <td><StatusBadge status={u.isActive ? 'active' : 'closed'} label={u.isActive ? 'Active' : 'Inactive'} /></td>
                       <td>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleUpdateUser(u.id, { isActive: !u.isActive })}
-                        >
-                          {u.isActive ? 'Deactivate' : 'Activate'}
-                        </Button>
+                        <StatusBadge
+                          status={
+                            u.approvalStatus === 'PENDING'
+                              ? 'warning'
+                              : u.approvalStatus === 'REJECTED'
+                                ? 'closed'
+                                : u.isActive
+                                  ? 'active'
+                                  : 'closed'
+                          }
+                          label={
+                            u.approvalStatus === 'PENDING'
+                              ? 'Pending Approval'
+                              : u.approvalStatus === 'REJECTED'
+                                ? 'Rejected'
+                                : u.isActive
+                                  ? 'Active'
+                                  : 'Inactive'
+                          }
+                        />
+                      </td>
+                      <td style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {u.approvalStatus === 'PENDING' ? (
+                          <>
+                            <Button size="sm" onClick={() => handleApproveUser(u.id)}>
+                              Approve
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => handleRejectUser(u.id)}>
+                              Reject
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleUpdateUser(u.id, { isActive: !u.isActive })}
+                          >
+                            {u.isActive ? 'Deactivate' : 'Activate'}
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -20,6 +20,7 @@ function sanitizeUser(user) {
     organizationId: user.organizationId || 'org_default',
     assignedJobIds: user.assignedJobIds || [],
     isActive: user.isActive !== false,
+    approvalStatus: user.approvalStatus || (user.isActive === false ? 'PENDING' : 'APPROVED'),
     permissions: getPermissionsForRole(user.role),
     lastLoginAt: user.lastLoginAt || null,
     createdAt: user.createdAt
@@ -32,7 +33,7 @@ function sanitizeUser(user) {
  */
 export async function register(req, res, next) {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role, organizationId } = req.body;
     if (!name || !email || !password || String(password).length < 6) {
       return res.status(400).json({
         error: { code: 'INVALID_INPUT', message: 'Name, valid email, and password (min 6 chars) are required.' }
@@ -50,8 +51,7 @@ export async function register(req, res, next) {
     // Security: Public registration NEVER allows ADMIN role
     const allowedPublicRoles = [ROLES.RECRUITER, ROLES.HIRING_MANAGER, ROLES.REVIEWER];
     const assignedRole = allowedPublicRoles.includes(role) ? role : ROLES.RECRUITER;
-    // Existing teams provision members through the authenticated admin endpoint.
-    const orgId = 'org_' + crypto.randomUUID();
+    const orgId = String(organizationId || 'org_default').trim() || 'org_default';
     const passwordHash = hashPassword(password);
 
     let newUser;
@@ -62,7 +62,8 @@ export async function register(req, res, next) {
         passwordHash,
         role: assignedRole,
         organizationId: orgId,
-        isActive: true
+        isActive: false,
+        approvalStatus: 'PENDING'
       });
     } else {
       const id = `mem_user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -74,26 +75,27 @@ export async function register(req, res, next) {
         role: assignedRole,
         organizationId: orgId,
         assignedJobIds: [],
-        isActive: true,
+        isActive: false,
+        approvalStatus: 'PENDING',
         createdAt: new Date().toISOString()
       };
       memoryUsers.set(id, newUser);
     }
 
-    const token = signToken(newUser);
     await recordAuditLog({
       organizationId: orgId,
       actorId: newUser._id.toString(),
       actorEmail: normalizedEmail,
       actorRole: assignedRole,
-      action: 'USER_REGISTERED',
+      action: 'USER_REGISTRATION_PENDING',
       resourceType: 'User',
       resourceId: newUser._id.toString(),
       ipAddress: req.ip
     });
 
     return res.status(201).json({
-      token,
+      pendingApproval: true,
+      message: 'Registration submitted. An administrator must approve your account before you can sign in.',
       user: sanitizeUser(newUser)
     });
   } catch (err) {
@@ -215,6 +217,18 @@ export async function login(req, res, next) {
     if (!user || !verifyPassword(password, user.passwordHash)) {
       return res.status(401).json({
         error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }
+      });
+    }
+
+    if (user.approvalStatus === 'PENDING') {
+      return res.status(403).json({
+        error: { code: 'ACCOUNT_PENDING_APPROVAL', message: 'Your registration is pending administrator approval.' }
+      });
+    }
+
+    if (user.approvalStatus === 'REJECTED') {
+      return res.status(403).json({
+        error: { code: 'ACCOUNT_REJECTED', message: 'Your registration request was rejected by an administrator.' }
       });
     }
 

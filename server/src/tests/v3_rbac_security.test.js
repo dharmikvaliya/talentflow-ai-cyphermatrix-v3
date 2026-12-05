@@ -44,9 +44,11 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
 
     expect(res.status).toBe(201);
     const data = await res.json();
+    expect(data.pendingApproval).toBe(true);
     expect(data.user.role).toBe('RECRUITER');
     expect(data.user.role).not.toBe('ADMIN');
-    expect(data.token).toBeDefined();
+    expect(data.user.approvalStatus).toBe('PENDING');
+    expect(data.token).toBeUndefined();
   });
 
   it('2. bootstrap-admin creates the first ADMIN securely and blocks subsequent bootstrap attempts', async () => {
@@ -88,19 +90,49 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
     }
   });
 
-  it('4. enforces role permissions: REVIEWER cannot access admin routes, create jobs, or switch LLM providers', async () => {
-    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+  async function registerAndApprove({ name, email, password, role, organizationId }) {
+    const bootRes = await fetch(`${baseUrl}/api/auth/bootstrap-admin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Panel Reviewer',
-        email: 'reviewer@org2.com',
+        name: `Admin ${organizationId}`,
+        email: `admin_${organizationId}@test.com`,
         password: 'password123',
-        role: 'REVIEWER',
-        organizationId: 'org_rbac'
+        organizationId,
+        bootstrapSecret: 'integration-only-secret'
       })
     });
-    const { token: reviewerToken } = await regRes.json();
+    const { token: adminToken } = await bootRes.json();
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password, role, organizationId })
+    });
+    const { user } = await regRes.json();
+
+    await fetch(`${baseUrl}/api/admin/users/${user.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const loginData = await loginRes.json();
+    return { token: loginData.token, adminToken, user };
+  }
+
+  it('4. enforces role permissions: REVIEWER cannot access admin routes, create jobs, or switch LLM providers', async () => {
+    const { token: reviewerToken } = await registerAndApprove({
+      name: 'Panel Reviewer',
+      email: 'reviewer@org2.com',
+      password: 'password123',
+      role: 'REVIEWER',
+      organizationId: 'org_rbac'
+    });
 
     // Admin route blocked
     const adminRes = await fetch(`${baseUrl}/api/admin/users`, {
@@ -135,31 +167,21 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
   });
 
   it('5. enforces cross-organization isolation on jobs and feedback', async () => {
-    const regA = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Recruiter Alpha',
-        email: 'alpha@orga.com',
-        password: 'password123',
-        role: 'RECRUITER',
-        organizationId: 'org_alpha'
-      })
+    const { token: tokenA } = await registerAndApprove({
+      name: 'Recruiter Alpha',
+      email: 'alpha@orga.com',
+      password: 'password123',
+      role: 'RECRUITER',
+      organizationId: 'org_alpha'
     });
-    const { token: tokenA } = await regA.json();
 
-    const regB = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Recruiter Beta',
-        email: 'beta@orgb.com',
-        password: 'password123',
-        role: 'RECRUITER',
-        organizationId: 'org_beta'
-      })
+    const { token: tokenB } = await registerAndApprove({
+      name: 'Recruiter Beta',
+      email: 'beta@orgb.com',
+      password: 'password123',
+      role: 'RECRUITER',
+      organizationId: 'org_beta'
     });
-    const { token: tokenB } = await regB.json();
 
     // Org Alpha creates a job
     const jobRes = await fetch(`${baseUrl}/api/jobs`, {
@@ -235,5 +257,90 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
     expect(logsRes.status).toBe(200);
     const { logs } = await logsRes.json();
     expect(logs.some(l => l.action === 'FEEDBACK_SUBMITTED')).toBe(true);
+  });
+
+  it('7. holds new RECRUITER, HIRING_MANAGER, and REVIEWER registrations until ADMIN approves them', async () => {
+    const bootRes = await fetch(`${baseUrl}/api/auth/bootstrap-admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Approval Admin',
+        email: 'admin@approval.com',
+        password: 'password123',
+        organizationId: 'org_approval',
+        bootstrapSecret: 'integration-only-secret'
+      })
+    });
+    const { token: adminToken } = await bootRes.json();
+
+    const regHr = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'HR Manager',
+        email: 'hr@approval.com',
+        password: 'password123',
+        role: 'HIRING_MANAGER',
+        organizationId: 'org_approval'
+      })
+    });
+    expect(regHr.status).toBe(201);
+    const hrData = await regHr.json();
+    expect(hrData.pendingApproval).toBe(true);
+    expect(hrData.user.approvalStatus).toBe('PENDING');
+
+    const regEmp = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Employee Reviewer',
+        email: 'emp@approval.com',
+        password: 'password123',
+        role: 'REVIEWER',
+        organizationId: 'org_approval'
+      })
+    });
+    const empData = await regEmp.json();
+
+    // Login before approval must fail with 403 ACCOUNT_PENDING_APPROVAL
+    const pendingLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'hr@approval.com', password: 'password123' })
+    });
+    expect(pendingLogin.status).toBe(403);
+    expect((await pendingLogin.json()).error.code).toBe('ACCOUNT_PENDING_APPROVAL');
+
+    // Admin approves HR Manager and rejects Employee Reviewer
+    const approveRes = await fetch(`${baseUrl}/api/admin/users/${hrData.user.id}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    expect(approveRes.status).toBe(200);
+    expect((await approveRes.json()).user.approvalStatus).toBe('APPROVED');
+
+    const rejectRes = await fetch(`${baseUrl}/api/admin/users/${empData.user.id}/reject`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    expect(rejectRes.status).toBe(200);
+    expect((await rejectRes.json()).user.approvalStatus).toBe('REJECTED');
+
+    // Approved user can now sign in; rejected user remains blocked
+    const approvedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'hr@approval.com', password: 'password123' })
+    });
+    expect(approvedLogin.status).toBe(200);
+    expect((await approvedLogin.json()).token).toBeDefined();
+
+    const rejectedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'emp@approval.com', password: 'password123' })
+    });
+    expect(rejectedLogin.status).toBe(403);
+    expect((await rejectedLogin.json()).error.code).toBe('ACCOUNT_REJECTED');
   });
 });

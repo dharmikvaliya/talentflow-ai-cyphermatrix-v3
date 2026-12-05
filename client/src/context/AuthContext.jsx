@@ -39,9 +39,11 @@ export function AuthProvider({ children }) {
 
   const register = async (payload) => {
     const res = await registerUser(payload);
-    localStorage.setItem('talentflow_token', res.token);
-    setUser(res.user);
-    return res.user;
+    if (res.token) {
+      localStorage.setItem('talentflow_token', res.token);
+      setUser(res.user);
+    }
+    return res;
   };
 
   const bootstrapAdmin = async (payload) => {

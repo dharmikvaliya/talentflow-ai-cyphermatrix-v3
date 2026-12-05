@@ -111,6 +111,8 @@ export const getTrialRun = (runId) => api.get(`/trial/runs/${runId}`);
 export const listAdminUsers = () => api.get('/admin/users');
 export const createAdminUser = (payload) => api.post('/admin/users', payload);
 export const updateAdminUser = (id, payload) => api.patch(`/admin/users/${id}`, payload);
+export const approveAdminUser = (id) => api.post(`/admin/users/${id}/approve`);
+export const rejectAdminUser = (id) => api.post(`/admin/users/${id}/reject`);
 export const getRolesMatrix = () => api.get('/admin/roles');
 export const getAuditLogs = () => api.get('/admin/audit-logs');
 export const getSystemMonitoring = () => api.get('/admin/monitoring');

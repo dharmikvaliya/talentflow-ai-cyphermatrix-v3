@@ -5,6 +5,8 @@ import {
   listUsers,
   createUser,
   updateUser,
+  approveUser,
+  rejectUser,
   getRolesMatrix,
   getAuditLogs,
   getSystemMonitoring,
@@ -20,6 +22,8 @@ router.use(requireAuth, requireRole(ROLES.ADMIN));
 router.get('/users', listUsers);
 router.post('/users', createUser);
 router.patch('/users/:id', updateUser);
+router.post('/users/:id/approve', approveUser);
+router.post('/users/:id/reject', rejectUser);
 router.get('/roles', getRolesMatrix);
 router.get('/audit-logs', getAuditLogs);
 router.get('/monitoring', getSystemMonitoring);
