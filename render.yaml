@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: talentflow-cyphermatrix-api
+    name: talentflow-cyphermatrix-v3-api
     env: node
     rootDir: server
     buildCommand: npm install
@@ -24,8 +24,20 @@ services:
         value: "50"
       - key: MAX_RUNS_PER_HOUR_PER_IP
         value: "10"
+      - key: PARALLEL_EXECUTION_ENABLED
+        value: "true"
+      - key: PARALLEL_CONCURRENCY_LIMIT
+        value: "4"
+      - key: STAGE_TIMEOUT_MS
+        value: "60000"
+      - key: TRIAL_MAX_RUNS_PER_IP
+        value: "5"
+      - key: REQUIRE_AUTH
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
       - key: MONGODB_DB_NAME
-        value: talentflow_cyphermatrix
+        value: talentflow_cyphermatrix_v3
       - key: MONGODB_URI
         sync: false
       - key: CLIENT_ORIGIN
