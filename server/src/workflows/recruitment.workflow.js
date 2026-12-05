@@ -8,6 +8,7 @@ import recommendationAgent from '../agents/recommendation.agent.js';
 import { assembleFinalReport } from '../report/reportAssembler.js';
 import { llmService } from '../services/llm.service.js';
 import { analyzeResumeIntegrity } from '../services/resumeIntegrity.service.js';
+import { analyzePromptInjection, SECURITY_STATES } from '../services/promptInjection.service.js';
 import { resumeIntegrityOutputSchema } from '../validators/agentSchemas.js';
 
 // In-memory fallback cache if MongoDB is offline
@@ -387,6 +388,32 @@ export async function executeRecruitmentWorkflow({
   const isParallelEnabled = process.env.PARALLEL_EXECUTION_ENABLED !== 'false' && executionMode !== 'sequential_fallback';
   run.executionMode = isParallelEnabled ? 'parallel_dag' : 'sequential_fallback';
   run.status = 'running';
+
+  // Deterministic Security Analysis (outside LLM control)
+  const resumeSec = analyzePromptInjection(rawText || '');
+  const jdSec = analyzePromptInjection(jobDescription || '');
+  const severityOrder = {
+    [SECURITY_STATES.CLEAN]: 0,
+    [SECURITY_STATES.SUSPICIOUS]: 1,
+    [SECURITY_STATES.HIGH_RISK]: 2,
+    [SECURITY_STATES.BLOCKED]: 3
+  };
+  const combinedStatus =
+    severityOrder[resumeSec.status] >= severityOrder[jdSec.status] ? resumeSec.status : jdSec.status;
+  const securityAssessment = {
+    status: combinedStatus,
+    blocked: combinedStatus === SECURITY_STATES.BLOCKED,
+    riskScore: Math.max(resumeSec.riskScore, jdSec.riskScore),
+    categories: Array.from(new Set([...resumeSec.categories, ...jdSec.categories])),
+    signals: [...resumeSec.signals, ...jdSec.signals],
+    obfuscationDetected: resumeSec.obfuscationDetected || jdSec.obfuscationDetected,
+    summary:
+      combinedStatus === SECURITY_STATES.CLEAN
+        ? resumeSec.summary
+        : `Security ${combinedStatus}: ${Array.from(new Set([...resumeSec.categories, ...jdSec.categories])).join(', ')}`
+  };
+  run.securityAssessment = securityAssessment;
+
   await persistWorkflowRun(run);
 
   // Initialize shared state
@@ -401,6 +428,7 @@ export async function executeRecruitmentWorkflow({
       parser: run.stages.find(s => s.key === 'resumeParser')?.output || null,
       skills: run.stages.find(s => s.key === 'skillsAnalysis')?.output || null,
       integrity: run.stages.find(s => s.key === 'resumeIntegrity')?.output || run.resumeIntegrity || null,
+      securityAssessment,
       scoring: run.stages.find(s => s.key === 'scoring')?.output || null,
       questions: run.stages.find(s => s.key === 'interviewQuestions')?.output || null,
       recommendation: run.stages.find(s => s.key === 'recommendation')?.output || null,

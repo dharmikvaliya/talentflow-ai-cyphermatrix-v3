@@ -772,7 +772,7 @@ class LLMService {
       case 'resumeParser':
         return getMockResumeParserResponse(context.rawText || '');
       case 'skillsAnalysis':
-        return getMockSkillsAnalysisResponse(context.profile, context.jobDescription);
+        return getMockSkillsAnalysisResponse(context.profile, context.jobDescription, context.rawText || '');
       case 'scoring':
         return getMockScoringExplanation(context.breakdown, context.profile);
       case 'interviewQuestions':

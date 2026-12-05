@@ -213,6 +213,19 @@ export const finalReportSchema = z.object({
   interviewQuestions: interviewQuestionsOutputSchema,
   recommendation: recommendationOutputSchema,
   resumeIntegrity: z.lazy(() => resumeIntegrityOutputSchema).optional().nullable(),
+  securityAssessment: z.object({
+    status: z.enum(['CLEAN', 'SUSPICIOUS', 'HIGH_RISK', 'BLOCKED']),
+    blocked: z.boolean(),
+    riskScore: z.number(),
+    categories: z.array(z.string()),
+    signals: z.array(z.object({
+      category: z.string(),
+      severity: z.string(),
+      excerpt: z.string()
+    })),
+    obfuscationDetected: z.boolean(),
+    summary: z.string()
+  }).optional().nullable(),
   workflowTrace: z.object({
     totalDurationMs: z.number(),
     provider: z.string().optional(),

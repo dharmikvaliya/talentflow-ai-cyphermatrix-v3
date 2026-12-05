@@ -164,6 +164,23 @@ export default function RunPage({ isTrialMode = false }) {
 
       {error && <ErrorState message={error} />}
 
+      {run?.securityAssessment && run.securityAssessment.status !== 'CLEAN' && (
+        <div
+          className={`alert ${run.securityAssessment.blocked || run.securityAssessment.status === 'HIGH_RISK' ? 'alert-danger' : 'alert-warning'}`}
+          role="alert"
+        >
+          <Shield size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong>Security Status: {run.securityAssessment.status}</strong> — {run.securityAssessment.summary}
+            {run.securityAssessment.blocked && (
+              <div style={{ marginTop: '4px', fontSize: '0.8125rem' }}>
+                This submission triggered deterministic prompt-injection blocking. Do not treat this evaluation as an ordinary candidate approval without manual security review.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Live Pipeline Visualization */}
       {showPipeline && (
         <PipelineView

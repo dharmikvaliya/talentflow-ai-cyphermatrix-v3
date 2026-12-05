@@ -32,6 +32,7 @@ export function assembleFinalReport(outputs, stageTraces = []) {
     parser = {},
     skills = {},
     integrity = null,
+    securityAssessment = null,
     scoring = {},
     questions = {},
     recommendation = {}
@@ -64,6 +65,7 @@ export function assembleFinalReport(outputs, stageTraces = []) {
     skillGaps: scoring.gaps || [],
     interviewQuestions: questions || { technical: [], projectBased: [], behavioral: [], gapProbing: [] },
     resumeIntegrity: integrity || null,
+    securityAssessment: securityAssessment || null,
     recommendation: recommendation || {
       recommendation: 'Maybe',
       confidence: 'medium',

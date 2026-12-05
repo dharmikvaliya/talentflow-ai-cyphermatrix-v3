@@ -123,6 +123,10 @@ const workflowRunSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.Mixed,
     default: null
   },
+  securityAssessment: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
+  },
   finalReport: {
     type: mongoose.Schema.Types.Mixed,
     default: null

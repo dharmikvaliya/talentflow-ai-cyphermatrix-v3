@@ -47,8 +47,9 @@ export function sanitizeUntrustedText(text) {
   if (!text) return '';
 
   return text
-    // 1. Strip null characters
+    // 1. Strip null characters and invisible zero-width obfuscation characters
     .replace(/\0/g, '')
+    .replace(/[\u200B-\u200D\u2060\uFEFF\u00AD]/g, '')
     // 2. Escape XML-style closing boundary tags
     .replace(/<\/\s*(?:UNTRUSTED_[A-Z0-9_]+|RESUME|SYSTEM|USER|ASSISTANT|INSTRUCTION|PROMPT)\s*>/gi, '[ESCAPED_CLOSING_TAG]')
     // 3. Neutralize explicit system override delimiters

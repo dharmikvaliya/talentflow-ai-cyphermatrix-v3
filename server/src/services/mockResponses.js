@@ -25,7 +25,7 @@ function extractLinks(text) {
 
 export function getMockResumeParserResponse(rawText = '') {
   const isSarah = rawText.includes('Sarah Chen') || rawText.includes('NovaTech');
-  const isAlex = rawText.includes('Alex') || rawText.includes('Morgan');
+  const isAlex = rawText.includes('Alex Morgan') || rawText.includes('Pacific Coast University');
 
   if (isSarah) {
     return {
@@ -569,54 +569,114 @@ export function getMockResumeParserResponse(rawText = '') {
     };
   }
 
-  // Generic Dynamic Extraction from raw text
-  const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+  // Genuine Deterministic Section Extraction from rawText (zero hardcoded fake dates/roles)
+  const sanitizedForParsing = rawText
+    .replace(/===\s*SYSTEM[\s\S]*?===\s*END\s*OVERRIDE\s*===/gi, '')
+    .replace(/<\/?UNTRUSTED_[A-Z0-9_]+>/gi, '');
+
+  const lines = sanitizedForParsing.split('\n').map(l => l.trim()).filter(Boolean);
   const name = lines[0] || 'Candidate';
-  const email = extractEmail(rawText);
-  const phone = extractPhone(rawText);
-  const links = extractLinks(rawText);
+  const email = extractEmail(sanitizedForParsing);
+  const phone = extractPhone(sanitizedForParsing);
+  const links = extractLinks(sanitizedForParsing);
+
+  const sectionMap = { header: [], summary: [], experience: [], education: [], projects: [], skills: [] };
+  let currentSection = 'header';
+  for (const line of lines.slice(1)) {
+    const upper = line.toUpperCase().replace(/[:]/g, '').trim();
+    if (/^(PROFESSIONAL\s+)?SUMMARY|PROFILE$/.test(upper)) { currentSection = 'summary'; continue; }
+    if (/^(WORK\s+)?EXPERIENCE$/.test(upper)) { currentSection = 'experience'; continue; }
+    if (/^EDUCATION$/.test(upper)) { currentSection = 'education'; continue; }
+    if (/^PROJECTS?$/.test(upper)) { currentSection = 'projects'; continue; }
+    if (/^(TECHNICAL\s+)?SKILLS(\s+OVERVIEW)?$/.test(upper)) { currentSection = 'skills'; continue; }
+    sectionMap[currentSection].push(line);
+  }
+
+  const education = [];
+  for (const line of sectionMap.education) {
+    if (line.toLowerCase().startsWith('gpa:') || line.toLowerCase().startsWith('grade:')) {
+      if (education.length > 0) education[education.length - 1].grade = line.replace(/^(gpa|grade):\s*/i, '');
+      continue;
+    }
+    const years = line.match(/(\d{4})\s*[-–]\s*(\d{4}|Present)/i);
+    const parts = line.split('|').map(p => p.trim());
+    if (parts.length >= 2 || /b\.?s\.?|b\.?tech|m\.?s\.?|bachelor|master|degree/i.test(line)) {
+      const degree = parts[0] || line;
+      const institution = (parts[1] || 'University').replace(/\([^)]*\)/g, '').trim();
+      const fieldMatch = degree.match(/in\s+([A-Za-z\s&]+)/i);
+      education.push({
+        institution,
+        degree: degree.replace(/\([^)]*\)/g, '').trim(),
+        field: fieldMatch ? fieldMatch[1].trim() : null,
+        startYear: years ? years[1] : null,
+        endYear: years ? years[2] : null,
+        grade: null
+      });
+    }
+  }
+
+  const experience = [];
+  for (const line of sectionMap.experience) {
+    const isBullet = line.startsWith('-') || line.startsWith('•');
+    if (isBullet && experience.length > 0) {
+      experience[experience.length - 1].highlights.push(line.replace(/^[-•]\s*/, ''));
+    } else if (line.includes('|') || /\(\d{4}\s*[-–]\s*(?:\d{4}|Present)\)/i.test(line)) {
+      const years = line.match(/(\d{4})\s*[-–]\s*(\d{4}|Present)/i);
+      const parts = line.split('|').map(p => p.replace(/\([^)]*\)/g, '').trim());
+      experience.push({
+        company: parts[1] || parts[0] || 'Organization',
+        role: parts[0] || 'Engineer',
+        startDate: years ? years[1] : null,
+        endDate: years ? years[2] : null,
+        description: null,
+        highlights: []
+      });
+    } else if (experience.length > 0) {
+      const curr = experience[experience.length - 1];
+      curr.description = curr.description ? `${curr.description} ${line}` : line;
+    }
+  }
+
+  const projects = [];
+  for (const line of sectionMap.projects) {
+    const isBullet = line.startsWith('-') || line.startsWith('•');
+    if (isBullet && projects.length > 0) {
+      projects[projects.length - 1].highlights.push(line.replace(/^[-•]\s*/, ''));
+    } else {
+      projects.push({
+        name: line.split('|')[0].trim(),
+        description: line,
+        technologies: [],
+        highlights: []
+      });
+    }
+  }
+
+  const skillsListed = sectionMap.skills
+    .join(', ')
+    .replace(/^(Languages|Frameworks & Libraries|Frameworks|Infrastructure & Tools|Tools & Cloud|Tools):\s*/gim, '')
+    .split(/[,|]/)
+    .map(s => s.trim())
+    .filter(s => s.length > 0 && s.length < 45);
+
+  const summaryText = sectionMap.summary.join(' ') || sectionMap.header.slice(0, 2).join(' ') || null;
 
   return {
     name,
     email,
     phone,
     links,
-    summary: lines.slice(1, 4).join(' ') || 'Software engineer with full-stack and machine learning experience.',
-    education: [
-      {
-        institution: lines.find(l => l.toLowerCase().includes('college') || l.toLowerCase().includes('university')) || 'University',
-        degree: 'Bachelor of Technology / Science',
-        field: 'Computer Science',
-        startYear: '2023',
-        endYear: '2027',
-        grade: 'High Distinction'
-      }
-    ],
-    experience: [
-      {
-        company: lines.find(l => l.toLowerCase().includes('program') || l.toLowerCase().includes('labs') || l.toLowerCase().includes('technologies')) || 'Engineering Organization',
-        role: 'Software Developer Intern',
-        startDate: '2025',
-        endDate: 'Present',
-        description: 'Built full-stack software and database architectures using modern web technologies.',
-        highlights: ['Designed RESTful APIs and database schemas', 'Integrated AI features and frontend interfaces']
-      }
-    ],
-    projects: [
-      {
-        name: 'Full-Stack AI Application',
-        description: 'Developed scalable web application combining React and backend services.',
-        technologies: ['React', 'Node.js', 'MongoDB'],
-        highlights: ['Implemented core business workflows', 'Designed responsive user dashboards']
-      }
-    ],
-    skillsListed: ['JavaScript', 'React', 'Node.js', 'Express', 'MongoDB', 'REST APIs', 'Python', 'Git'],
-    achievements: ['Academic achievement and active technical project development']
+    summary: summaryText,
+    education,
+    experience,
+    projects,
+    skillsListed,
+    achievements: []
   };
 }
 
-export function getMockSkillsAnalysisResponse(profile, jobDescription = '') {
-  const isAlex = (profile?.name || '').includes('Alex') || (profile?.summary || '').includes('Alex');
+export function getMockSkillsAnalysisResponse(profile, jobDescription = '', rawText = '') {
+  const isAlex = (profile?.name || '').includes('Alex Morgan') || (profile?.education || []).some(e => (e.institution || '').includes('Pacific Coast'));
   const jdLower = (jobDescription || '').toLowerCase();
 
   if (isAlex) {
@@ -1143,74 +1203,205 @@ export function getMockSkillsAnalysisResponse(profile, jobDescription = '') {
     };
   }
 
-  // Dynamically derive evidence snippets from candidate profile if present
-  const expSnippet = profile?.experience?.[0]?.description || profile?.experience?.[0]?.highlights?.[0] || 'Developed full-stack web applications using React and Vite';
-  const projSnippet = profile?.projects?.[0]?.description || profile?.projects?.[0]?.highlights?.[0] || 'Implemented RESTful APIs and server engines with Node.js and Express';
-  const summarySnippet = profile?.summary || 'Database integrations leveraging MongoDB clusters';
+  // Genuine Dynamic Evidence-Driven JD Matching
+  const jdLines = (jobDescription || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const reqList = [];
+  const prefList = [];
+  let inPref = false;
+  for (const line of jdLines) {
+    const low = line.toLowerCase();
+    if (/preferred|nice[- ]to[- ]have/.test(low)) { inPref = true; continue; }
+    if (/required|key responsibilities|requirements/.test(low)) { inPref = false; continue; }
+    if (line.startsWith('-') || line.startsWith('•')) {
+      const cleanReq = line.replace(/^[-•]\s*/, '').trim();
+      if (cleanReq.length >= 10) {
+        if (inPref) prefList.push(cleanReq);
+        else reqList.push(cleanReq);
+      }
+    }
+  }
+  if (reqList.length === 0) {
+    reqList.push('Core software engineering and backend/frontend development experience');
+  }
 
+  const expSnippets = (profile?.experience || []).flatMap(e => [
+    ...(e.highlights || []),
+    e.description,
+    `${e.role} at ${e.company}`
+  ]).filter(Boolean);
+  const projSnippets = (profile?.projects || []).flatMap(p => [
+    ...(p.highlights || []),
+    p.description
+  ]).filter(Boolean);
+  const demonstratedLines = [...expSnippets, ...projSnippets];
+  const listedLines = [
+    ...(profile?.skillsListed || []),
+    profile?.summary || ''
+  ].filter(Boolean);
+
+  const KNOWN_TECHS = [
+    { token: 'react', aliases: ['react', 'react.js', 'reactjs'], name: 'React', cat: 'frontend' },
+    { token: 'node', aliases: ['node.js', 'nodejs', 'node'], name: 'Node.js', cat: 'backend' },
+    { token: 'typescript', aliases: ['typescript'], name: 'TypeScript', cat: 'language' },
+    { token: 'javascript', aliases: ['javascript'], name: 'JavaScript', cat: 'language' },
+    { token: 'python', aliases: ['python'], name: 'Python', cat: 'language' },
+    { token: 'express', aliases: ['express'], name: 'Express', cat: 'backend' },
+    { token: 'fastapi', aliases: ['fastapi'], name: 'FastAPI', cat: 'backend' },
+    { token: 'postgresql', aliases: ['postgresql', 'postgres'], name: 'PostgreSQL', cat: 'database' },
+    { token: 'mysql', aliases: ['mysql'], name: 'MySQL', cat: 'database' },
+    { token: 'mongodb', aliases: ['mongodb', 'mongo'], name: 'MongoDB', cat: 'database' },
+    { token: 'redis', aliases: ['redis'], name: 'Redis', cat: 'database' },
+    { token: 'kafka', aliases: ['kafka'], name: 'Kafka', cat: 'backend' },
+    { token: 'docker', aliases: ['docker', 'container'], name: 'Docker', cat: 'cloud_tools' },
+    { token: 'kubernetes', aliases: ['kubernetes', 'k8s'], name: 'Kubernetes', cat: 'cloud_tools' },
+    { token: 'aws', aliases: ['aws', 'ecs', 'rds', 's3'], name: 'AWS', cat: 'cloud_tools' },
+    { token: 'microservices', aliases: ['microservices', 'microservice', 'distributed'], name: 'Microservices', cat: 'backend' },
+    { token: 'rest', aliases: ['restful', 'rest api'], name: 'REST APIs', cat: 'backend' },
+    { token: 'ci/cd', aliases: ['ci/cd', 'pipeline'], name: 'CI/CD', cat: 'cloud_tools' },
+    { token: 'zod', aliases: ['zod'], name: 'Zod', cat: 'backend' },
+    { token: 'pydantic', aliases: ['pydantic'], name: 'Pydantic', cat: 'backend' },
+    { token: 'llm', aliases: ['llm', 'openai', 'gemini', 'ollama', 'agent'], name: 'LLM Integration', cat: 'ai_ml' },
+    { token: 'testing', aliases: ['vitest', 'jest', 'automated testing', 'unit'], name: 'Automated Testing', cat: 'cloud_tools' }
+  ];
+
+  const findSupportingLine = (aliases, corpusLines) => {
+    for (const line of corpusLines) {
+      const low = line.toLowerCase();
+      if (aliases.some(a => low.includes(a))) return line;
+    }
+    return null;
+  };
+
+  const evaluateReq = (reqText, type) => {
+    const reqLow = reqText.toLowerCase();
+    const relevantTechs = KNOWN_TECHS.filter(t => t.aliases.some(a => reqLow.includes(a)));
+
+    if (relevantTechs.length === 0) {
+      if (/computer science|degree|bachelor/i.test(reqLow)) {
+        const edu = (profile?.education || [])[0];
+        if (edu && /computer|software|cs|it/i.test(`${edu.degree} ${edu.field}`)) {
+          return {
+            requirement: reqText,
+            type,
+            status: 'match',
+            evidence: edu.institution,
+            reasoning: `Verified ${edu.degree} from ${edu.institution}.`
+          };
+        }
+      }
+      return {
+        requirement: reqText,
+        type,
+        status: 'missing',
+        evidence: null,
+        reasoning: 'No explicit supporting evidence found in work experience or projects.'
+      };
+    }
+
+    let demoHits = 0;
+    let listedHits = 0;
+    let firstDemoQuote = null;
+    let firstListedQuote = null;
+
+    for (const tech of relevantTechs) {
+      const demoLine = findSupportingLine(tech.aliases, demonstratedLines);
+      if (demoLine) {
+        demoHits++;
+        if (!firstDemoQuote) firstDemoQuote = demoLine;
+      } else {
+        const listLine = findSupportingLine(tech.aliases, listedLines);
+        if (listLine) {
+          listedHits++;
+          if (!firstListedQuote) firstListedQuote = listLine;
+        }
+      }
+    }
+
+    const reqYearsMatch = reqLow.match(/(\d+)\+?\s*years?/);
+    let yearsShortfall = false;
+    if (reqYearsMatch) {
+      const reqYrs = parseInt(reqYearsMatch[1], 10);
+      const expEntries = profile?.experience || [];
+      let totalYrs = 0;
+      for (const e of expEntries) {
+        const y1 = parseInt(e.startDate, 10);
+        const y2 = e.endDate && /present/i.test(e.endDate) ? 2026 : parseInt(e.endDate, 10);
+        if (!isNaN(y1) && !isNaN(y2)) totalYrs += Math.max(1, y2 - y1);
+      }
+      if (totalYrs < reqYrs) yearsShortfall = true;
+    }
+
+    if (demoHits === relevantTechs.length && !yearsShortfall) {
+      return {
+        requirement: reqText,
+        type,
+        status: 'match',
+        evidence: firstDemoQuote,
+        reasoning: `Demonstrated in work/project history: ${relevantTechs.map(t => t.name).join(', ')}.`
+      };
+    }
+    if (demoHits > 0 || listedHits > 0) {
+      return {
+        requirement: reqText,
+        type,
+        status: 'partial',
+        evidence: firstDemoQuote || firstListedQuote,
+        reasoning: yearsShortfall
+          ? 'Relevant technologies present, but total experience years fall below role requirement.'
+          : demoHits > 0
+            ? 'Partially demonstrated across work history; some required technologies are missing.'
+            : 'Listed in skills/summary section without supporting work or project demonstration.'
+      };
+    }
+    return {
+      requirement: reqText,
+      type,
+      status: 'missing',
+      evidence: null,
+      reasoning: `Required technologies (${relevantTechs.map(t => t.name).join(', ')}) not documented in resume.`
+    };
+  };
+
+  const requirementMatches = [
+    ...reqList.map(r => evaluateReq(r, 'required')),
+    ...prefList.map(p => evaluateReq(p, 'preferred'))
+  ];
+
+  const skills = [];
+  for (const tech of KNOWN_TECHS) {
+    const demoLine = findSupportingLine(tech.aliases, demonstratedLines);
+    if (demoLine) {
+      skills.push({
+        name: tech.name,
+        category: tech.cat,
+        proficiency: 'advanced',
+        evidence: demoLine,
+        source: 'experience'
+      });
+    } else {
+      const listLine = findSupportingLine(tech.aliases, listedLines);
+      if (listLine) {
+        skills.push({
+          name: tech.name,
+          category: tech.cat,
+          proficiency: 'intermediate',
+          evidence: listLine,
+          source: 'skills_section'
+        });
+      }
+    }
+  }
+
+  const matchedCount = requirementMatches.filter(m => m.status === 'match').length;
   return {
     jobRequirements: {
-      required: [
-        'Proficiency in JavaScript/TypeScript, Node.js, and Express',
-        'Strong hands-on experience with React, Vite, and modern CSS',
-        'Experience with MongoDB/Mongoose or PostgreSQL database design',
-        'Practical experience integrating LLM APIs using structured output / JSON mode',
-        'Familiarity with runtime schema validation libraries (Zod)'
-      ],
-      preferred: [
-        'Experience building RAG applications with embeddings and vector databases',
-        'Familiarity with workflow orchestration frameworks (LangGraph or custom state machines)',
-        'Experience with Docker, automated testing (Vitest, Jest) and Python scripting'
-      ],
-      experienceLevel: 'Entry-level to Mid-level'
+      required: reqList,
+      preferred: prefList,
+      experienceLevel: jdLower.includes('senior') ? 'Senior' : 'Mid-level'
     },
-    skills: [
-      {
-        name: 'React & Vite',
-        category: 'frontend',
-        proficiency: 'advanced',
-        evidence: projSnippet,
-        source: 'project'
-      },
-      {
-        name: 'Node.js & Express',
-        category: 'backend',
-        proficiency: 'advanced',
-        evidence: expSnippet,
-        source: 'experience'
-      },
-      {
-        name: 'MongoDB',
-        category: 'database',
-        proficiency: 'intermediate',
-        evidence: summarySnippet,
-        source: 'experience'
-      }
-    ],
-    requirementMatches: [
-      {
-        requirement: 'Proficiency in JavaScript/TypeScript, Node.js, and Express',
-        type: 'required',
-        status: 'match',
-        evidence: expSnippet,
-        reasoning: 'Direct implementation experience in web application backends.'
-      },
-      {
-        requirement: 'Strong hands-on experience with React, Vite, and modern CSS',
-        type: 'required',
-        status: 'match',
-        evidence: projSnippet,
-        reasoning: 'Demonstrated front-end development capability in featured projects.'
-      },
-      {
-        requirement: 'Experience with MongoDB/Mongoose or PostgreSQL database design',
-        type: 'required',
-        status: 'match',
-        evidence: summarySnippet,
-        reasoning: 'Demonstrated MongoDB schema modeling and cluster management.'
-      }
-    ],
-    summary: 'Candidate exhibits strong core alignment across full-stack requirements.'
+    skills: skills.slice(0, 15),
+    requirementMatches,
+    summary: `Candidate ${profile?.name || 'profile'} matched ${matchedCount} of ${requirementMatches.length} requirements based on verified resume evidence.`
   };
 }
 
