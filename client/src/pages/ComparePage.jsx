@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { GitCompare } from 'lucide-react';
-import { getWorkflowRunsHistory, compareCandidates } from '../services/api';
+import { listCandidates, compareCandidates, listVersions, compareVersions } from '../services/api';
 import { Button, StatusBadge, ErrorState, EmptyState } from '../components/ui';
 
 export default function ComparePage() {
-  const [runs, setRuns] = useState([]);
+  const [people, setPeople] = useState([]);
   const [candAId, setCandAId] = useState('');
   const [candBId, setCandBId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -12,17 +12,38 @@ export default function ComparePage() {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    getWorkflowRunsHistory()
-      .then((res) => {
-        const list = res.runs || [];
-        setRuns(list);
-        if (list.length >= 2) {
-          setCandAId(list[0].candidateId?._id || list[0].candidateId);
-          setCandBId(list[1].candidateId?._id || list[1].candidateId);
-        }
-      })
-      .catch(() => {});
+    listCandidates().then(({ candidates }) => {
+      setPeople(candidates);
+      setCandAId(candidates[0]?._id || '');
+      setCandBId(candidates[1]?._id || '');
+    }).catch(err => setError(err.message));
   }, []);
+
+  const [versions, setVersions] = useState([]);
+  const [first, setFirst] = useState('');
+  const [second, setSecond] = useState('');
+  const [revisionResult, setRevisionResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    setVersions([]); setRevisionResult(null); setResult(null);
+    if (candAId) listVersions(candAId).then(({ versions }) => {
+      if (!active) return;
+      setVersions(versions);
+      setFirst(String(versions[1]?.versionNumber || ''));
+      setSecond(String(versions[0]?.versionNumber || ''));
+    }).catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [candAId]);
+
+  useEffect(() => {
+    let active = true;
+    setRevisionResult(null);
+    if (candAId && versions.length >= 2 && first && second && first !== second) {
+      compareVersions(candAId, first, second).then(data => { if (active) setRevisionResult(data); })
+        .catch(err => { if (active) setError(err.message); });
+    }
+    return () => { active = false; };
+  }, [candAId, versions, first, second]);
 
   const handleCompare = async () => {
     if (!candAId || !candBId) return;
@@ -62,11 +83,7 @@ export default function ComparePage() {
               onChange={(e) => setCandAId(e.target.value)}
             >
               <option value="">-- Select Candidate A --</option>
-              {runs.map((r) => {
-                const cId = r.candidateId?._id || r.candidateId;
-                const label = r.finalReport?.candidateSummary?.name || r.candidateId?.fileName || cId;
-                return <option key={`a-${r._id}`} value={cId}>{label}</option>;
-              })}
+              {people.map(person => <option key={person._id} value={person._id}>{person.fileName} · {person.candidateCode}</option>)}
             </select>
           </div>
 
@@ -79,21 +96,33 @@ export default function ComparePage() {
               onChange={(e) => setCandBId(e.target.value)}
             >
               <option value="">-- Select Candidate B --</option>
-              {runs.map((r) => {
-                const cId = r.candidateId?._id || r.candidateId;
-                const label = r.finalReport?.candidateSummary?.name || r.candidateId?.fileName || cId;
-                return <option key={`b-${r._id}`} value={cId}>{label}</option>;
-              })}
+              {people.map(person => <option key={person._id} value={person._id}>{person.fileName} · {person.candidateCode}</option>)}
             </select>
           </div>
 
           <div>
-            <Button onClick={handleCompare} disabled={loading || !candAId || !candBId} style={{ width: '100%' }}>
+            <Button onClick={handleCompare} disabled={loading || !candAId || !candBId || candAId === candBId} style={{ width: '100%' }}>
               {loading ? 'Comparing...' : 'Compare Candidates'}
             </Button>
           </div>
         </div>
       </div>
+
+      {versions.length >= 2 && <section className="card">
+        <h2 className="card-title">Compare résumé revisions for Candidate A</h2>
+        {[['Earlier', first, setFirst], ['Later', second, setSecond]].map(([label, selected, change]) =>
+          <label key={label}>{label} revision
+            <select className="form-select" value={selected} onChange={e => change(e.target.value)}>
+              {versions.map(v => <option key={v._id} value={v.versionNumber}>v{v.versionNumber} · {v.fileName}</option>)}
+            </select>
+          </label>)}
+        {revisionResult && <div>
+          <p>{revisionResult.diff ? <>Roles: {revisionResult.diff.experience.v1TotalRoles} → {revisionResult.diff.experience.v2TotalRoles}.
+            Projects: {revisionResult.diff.projects.v1TotalProjects} → {revisionResult.diff.projects.v2TotalProjects}.</> : 'Parsed profiles are unavailable for one or both revisions.'}</p>
+          <p>{revisionResult.scoreComparison.reason || ('Score: ' + (revisionResult.scoreComparison.version1Score ?? 'Insufficient evidence') +
+            ' → ' + (revisionResult.scoreComparison.version2Score ?? 'Insufficient evidence') + ' · Rubric ' + revisionResult.scoreComparison.rubricVersion)}</p>
+        </div>}
+      </section>}
 
       {!result ? (
         <EmptyState
@@ -112,11 +141,11 @@ export default function ComparePage() {
               <div style={{ display: 'flex', gap: '24px', marginBottom: '16px', fontSize: '0.875rem' }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Extracted Skills: </span>
-                  <strong>{cand.skillsCount}</strong>
+                  <strong>{cand.skillsCount ?? 'Unavailable'}</strong>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>Experience Roles: </span>
-                  <strong>{cand.experienceYears}</strong>
+                  <span style={{ color: 'var(--text-muted)' }}>Professional experience (years): </span>
+                  <strong>{cand.experienceYears ?? 'Unavailable'}</strong>
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

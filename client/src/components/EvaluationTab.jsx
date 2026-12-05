@@ -10,7 +10,7 @@ export default function EvaluationTab({ scoring }) {
     );
   }
 
-  const { totalScore = 0, breakdown = [], strengths = [], gaps = [], scoreExplanation = '' } = scoring;
+  const { totalScore = null, breakdown = [], strengths = [], gaps = [], scoreExplanation = '' } = scoring;
 
   // Determine score color
   let scoreColor = 'var(--danger)';
@@ -32,10 +32,10 @@ export default function EvaluationTab({ scoring }) {
             borderRadius: 'var(--radius-lg)'
           }}>
             <div style={{ fontSize: '3rem', fontWeight: '800', lineHeight: 1, color: scoreColor }}>
-              {totalScore}
+              {totalScore ?? '—'}
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '600', marginTop: '0.35rem' }}>
-              OUT OF 100
+              {totalScore == null ? 'Insufficient evidence' : 'OUT OF 100'}
             </div>
             <div style={{
               width: '100%',
@@ -97,7 +97,7 @@ export default function EvaluationTab({ scoring }) {
                     <strong style={{
                       color: b.earned >= b.weight * 0.75 ? 'var(--success)' : b.earned >= b.weight * 0.5 ? 'var(--warning)' : 'var(--danger)'
                     }}>
-                      {b.earned} pts
+                      {b.earned == null ? '—' : b.earned + ' pts'}
                     </strong>
                   </td>
                   <td style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>{b.explanation}</td>
@@ -105,9 +105,9 @@ export default function EvaluationTab({ scoring }) {
               ))}
               <tr style={{ background: '#f8fafc', fontWeight: '700' }}>
                 <td>TOTAL OBJECTIVE SCORE</td>
-                <td>100 pts</td>
-                <td style={{ color: scoreColor }}>{totalScore} pts</td>
-                <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Sum of weighted evaluation components</td>
+                <td>{scoring.applicableWeight ?? 100} applicable pts</td>
+                <td style={{ color: scoreColor }}>{totalScore ?? 'Insufficient evidence'}</td>
+                <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Score normalized to 100 across applicable components</td>
               </tr>
             </tbody>
           </table>

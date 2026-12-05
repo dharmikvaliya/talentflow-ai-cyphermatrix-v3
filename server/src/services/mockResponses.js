@@ -1,3 +1,4 @@
+import { estimateCandidateExperience } from '../config/scoringRubric.js';
 /**
  * Dynamic Mock Responses for TalentFlow AI Agents
  * Intelligently extracts candidate data from raw text and profile
@@ -569,6 +570,11 @@ export function getMockResumeParserResponse(rawText = '') {
     };
   }
 
+  return parseSubmittedResume(rawText);
+}
+
+// The runtime mock always reads the submitted document, including revisions of named sample candidates.
+export function parseSubmittedResume(rawText) {
   // Genuine Deterministic Section Extraction from rawText (zero hardcoded fake dates/roles)
   const sanitizedForParsing = rawText
     .replace(/===\s*SYSTEM[\s\S]*?===\s*END\s*OVERRIDE\s*===/gi, '')
@@ -585,7 +591,7 @@ export function getMockResumeParserResponse(rawText = '') {
   for (const line of lines.slice(1)) {
     const upper = line.toUpperCase().replace(/[:]/g, '').trim();
     if (/^(PROFESSIONAL\s+)?SUMMARY|PROFILE$/.test(upper)) { currentSection = 'summary'; continue; }
-    if (/^(WORK\s+)?EXPERIENCE$/.test(upper)) { currentSection = 'experience'; continue; }
+    if (/^(?:(?:WORK|PROFESSIONAL|RELEVANT)\s+)?EXPERIENCE$/.test(upper)) { currentSection = 'experience'; continue; }
     if (/^EDUCATION$/.test(upper)) { currentSection = 'education'; continue; }
     if (/^PROJECTS?$/.test(upper)) { currentSection = 'projects'; continue; }
     if (/^(TECHNICAL\s+)?SKILLS(\s+OVERVIEW)?$/.test(upper)) { currentSection = 'skills'; continue; }
@@ -598,7 +604,7 @@ export function getMockResumeParserResponse(rawText = '') {
       if (education.length > 0) education[education.length - 1].grade = line.replace(/^(gpa|grade):\s*/i, '');
       continue;
     }
-    const years = line.match(/(\d{4})\s*[-–]\s*(\d{4}|Present)/i);
+    const years = line.match(/((?:[A-Za-z]{3,9}\s+)?\d{4}(?:-\d{2})?)\s*[-–—]\s*((?:[A-Za-z]{3,9}\s+)?\d{4}(?:-\d{2})?|Present|Current)/i);
     const parts = line.split('|').map(p => p.trim());
     if (parts.length >= 2 || /b\.?s\.?|b\.?tech|m\.?s\.?|bachelor|master|degree/i.test(line)) {
       const degree = parts[0] || line;
@@ -620,12 +626,16 @@ export function getMockResumeParserResponse(rawText = '') {
     const isBullet = line.startsWith('-') || line.startsWith('•');
     if (isBullet && experience.length > 0) {
       experience[experience.length - 1].highlights.push(line.replace(/^[-•]\s*/, ''));
-    } else if (line.includes('|') || /\(\d{4}\s*[-–]\s*(?:\d{4}|Present)\)/i.test(line)) {
-      const years = line.match(/(\d{4})\s*[-–]\s*(\d{4}|Present)/i);
-      const parts = line.split('|').map(p => p.replace(/\([^)]*\)/g, '').trim());
+    } else if (line.includes('|') || /\d{4}\s*[-–—]\s*(?:[a-z]{3,9}\s+)?(?:\d{4}|present|current)/i.test(line)) {
+      const dates = /((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?\d{4}(?:-\d{2})?)\s*(?:[-–—]|to)\s*((?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?\d{4}(?:-\d{2})?|Present|Current)/i;
+      const years = line.match(dates);
+      const heading = line.replace(dates, '').replace(/[()]/g, '').replace(/[|\s]+$/, '');
+      const parts = heading.split(/\s*\|\s*/);
+      const companyFirst = parts.length === 1 && /\s[-–—]\s/.test(heading);
+      const [left, right] = companyFirst ? heading.split(/\s[-–—]\s/) : parts;
       experience.push({
-        company: parts[1] || parts[0] || 'Organization',
-        role: parts[0] || 'Engineer',
+        company: (companyFirst ? left : right)?.trim() || 'Unknown',
+        role: (companyFirst ? right : left)?.trim() || 'Unknown',
         startDate: years ? years[1] : null,
         endDate: years ? years[2] : null,
         description: null,
@@ -643,9 +653,10 @@ export function getMockResumeParserResponse(rawText = '') {
     if (isBullet && projects.length > 0) {
       projects[projects.length - 1].highlights.push(line.replace(/^[-•]\s*/, ''));
     } else {
+      const [name, ...details] = line.split(/\s*\|\s*|\s+[-–—]\s+/);
       projects.push({
-        name: line.split('|')[0].trim(),
-        description: line,
+        name: name.trim(),
+        description: details.join(' ').trim() || null,
         technologies: [],
         highlights: []
       });
@@ -1203,25 +1214,27 @@ export function getMockSkillsAnalysisResponse(profile, jobDescription = '', rawT
     };
   }
 
+  return matchSubmittedJob(profile, jobDescription);
+}
+
+export function matchSubmittedJob(profile, jobDescription = '') {
+  const jdLower = jobDescription.toLowerCase();
   // Genuine Dynamic Evidence-Driven JD Matching
   const jdLines = (jobDescription || '').split('\n').map(l => l.trim()).filter(Boolean);
   const reqList = [];
   const prefList = [];
-  let inPref = false;
-  for (const line of jdLines) {
-    const low = line.toLowerCase();
-    if (/preferred|nice[- ]to[- ]have/.test(low)) { inPref = true; continue; }
-    if (/required|key responsibilities|requirements/.test(low)) { inPref = false; continue; }
-    if (line.startsWith('-') || line.startsWith('•')) {
-      const cleanReq = line.replace(/^[-•]\s*/, '').trim();
-      if (cleanReq.length >= 10) {
-        if (inPref) prefList.push(cleanReq);
-        else reqList.push(cleanReq);
-      }
+  let list = reqList;
+  let explicitSection = false;
+  for (const line of jdLines.flatMap(line => line.split(/(?<=\.)\s+(?=preferred|required)/i))) {
+    const heading = line.match(/^(required(?: qualifications| skills| requirements)?|requirements|key responsibilities|preferred(?: qualifications| skills| requirements)?|nice[- ]to[- ]have)\s*(?::\s*(.*)|$)/i);
+    if (heading) {
+      list = /preferred|nice/i.test(heading[1]) ? prefList : reqList;
+      explicitSection = true;
+      if (heading[2]?.trim() && !/^(none|n\/a)\.?$/i.test(heading[2].trim())) list.push(heading[2].trim());
+    } else if (/^[-•]\s*/.test(line) || explicitSection || /\b(?:must|requires|requiring|proficient in|experience with)\b/i.test(line)) {
+      const requirement = line.replace(/^[-•]\s*/, '').trim();
+      if (requirement && !/^(none|n\/a)\.?$/i.test(requirement)) list.push(requirement);
     }
-  }
-  if (reqList.length === 0) {
-    reqList.push('Core software engineering and backend/frontend development experience');
   }
 
   const expSnippets = (profile?.experience || []).flatMap(e => [
@@ -1321,13 +1334,7 @@ export function getMockSkillsAnalysisResponse(profile, jobDescription = '', rawT
     let yearsShortfall = false;
     if (reqYearsMatch) {
       const reqYrs = parseInt(reqYearsMatch[1], 10);
-      const expEntries = profile?.experience || [];
-      let totalYrs = 0;
-      for (const e of expEntries) {
-        const y1 = parseInt(e.startDate, 10);
-        const y2 = e.endDate && /present/i.test(e.endDate) ? 2026 : parseInt(e.endDate, 10);
-        if (!isNaN(y1) && !isNaN(y2)) totalYrs += Math.max(1, y2 - y1);
-      }
+      const totalYrs = estimateCandidateExperience(profile).totalYears;
       if (totalYrs < reqYrs) yearsShortfall = true;
     }
 
@@ -1402,6 +1409,16 @@ export function getMockSkillsAnalysisResponse(profile, jobDescription = '', rawT
     skills: skills.slice(0, 15),
     requirementMatches,
     summary: `Candidate ${profile?.name || 'profile'} matched ${matchedCount} of ${requirementMatches.length} requirements based on verified resume evidence.`
+  };
+}
+
+export function explainSubmittedScore(matches = []) {
+  return {
+    strengths: matches.filter(m => m.status === 'match' && m.evidence).slice(0, 4)
+      .map(m => ({ point: m.requirement, evidence: m.evidence })),
+    gaps: matches.filter(m => m.status !== 'match').slice(0, 4)
+      .map(m => ({ point: m.requirement, evidence: m.evidence, severity: m.type === 'required' ? 'high' : 'low' })),
+    scoreExplanation: 'The breakdown shows the evidence credited for each applicable component.'
   };
 }
 
@@ -1589,121 +1606,19 @@ function applyIntegrityAdvisoryToRecommendation(rec, integritySummary) {
 }
 
 export function getMockInterviewQuestions(profile, skillsAnalysis, strengths, gaps, integrityFindings = null) {
-  const isAlex = (profile?.name || '').includes('Alex');
-
-  if (isAlex) {
-    return applyIntegrityQuestions({
-      technical: [
-        {
-          question: 'In your AI Document Intelligence Platform, how did you tune the HNSW index parameters (M and efConstruction) for low-latency similarity retrieval in MongoDB Atlas?',
-          targetSkill: 'RAG & Vector Search',
-          difficulty: 'advanced',
-          reason: 'Verifies depth in vector retrieval algorithms cited in resume.',
-          whatToLookFor: 'Tradeoffs between index build time, memory footprint, and recall accuracy when querying high-dimensional embeddings.'
-        },
-        {
-          question: 'How did you handle token context windows and multi-turn chat persistence in MongoDB for your SigmaGPT application?',
-          targetSkill: 'OpenAI API & MongoDB',
-          difficulty: 'intermediate',
-          reason: 'Directly applicable to LLM orchestration pipelines.',
-          whatToLookFor: 'Sliding window context management, message role formatting, and MongoDB indexing on conversation/thread IDs.'
-        },
-        {
-          question: 'In your Zerodha Clone, how did you structure JWT verification middleware in Express to protect trade execution endpoints?',
-          targetSkill: 'Node.js & Express Security',
-          difficulty: 'intermediate',
-          reason: 'Assesses backend security and REST API design capabilities.',
-          whatToLookFor: 'Bearer token extraction, verification against secret keys, error handling for expired tokens, and attaching user payload to req.user.'
-        },
-        {
-          question: 'How would you integrate Zod validation to parse and enforce incoming LLM JSON outputs in your Node.js backend?',
-          targetSkill: 'Zod & Schema Validation',
-          difficulty: 'intermediate',
-          reason: 'Core required skill for the Cypher Matrix AI Automation role.',
-          whatToLookFor: 'z.object schema definitions, safeParse, handling validation errors, and retry loops.'
-        }
-      ],
-      projectBased: [
-        {
-          question: 'What led you to use PCA visualization in your AI Document Intelligence Platform, and how did reducing feature space help recruiters or users explore document embeddings?',
-          relatedProject: 'AI Document Intelligence Platform',
-          reason: 'Explores AI problem-solving creativity and visualization intuition.',
-          whatToLookFor: 'Understanding of dimensionality reduction, principal components preserving variance, and mapping 2D clusters to semantic similarity.'
-        },
-        {
-          question: 'How did you simulate live-market price updates in your Zerodha Clone trading application frontend?',
-          relatedProject: 'Zerodha Clone',
-          reason: 'Assesses real-time frontend engineering with React.',
-          whatToLookFor: 'Use of WebSockets or polling intervals, state updates without unnecessary re-renders, and chart rendering performance.'
-        },
-        {
-          question: 'How do you structure your Node.js server engines to cleanly separate business logic, controller routes, and database models?',
-          relatedProject: 'TechWorks Apprenticeship Program',
-          reason: 'Verifies adherence to MVC and modular clean architecture.',
-          whatToLookFor: 'Controllers, services/helpers, router files, and Mongoose schema separation.'
-        }
-      ],
-      behavioral: [
-        {
-          question: 'As a student balancing high academic performance (GPA 3.90/4.0) with complex full-stack AI projects, how do you manage your time and prioritize engineering tasks?',
-          reason: 'Tests discipline, work ethic, and ability to handle internship responsibilities.'
-        },
-        {
-          question: 'Describe a technical challenge you encountered while integrating Ollama or OpenAI APIs and how you debugged it.',
-          reason: 'Tests resilience and debugging methodology in generative AI development.'
-        }
-      ],
-      gapProbing: [
-        {
-          question: 'Have you worked with automated unit testing frameworks like Vitest or Jest in your React and Node projects?',
-          relatedGap: 'Automated testing experience',
-          reason: 'Validates automated testing readiness for production pipelines.'
-        },
-        {
-          question: 'Since you are in your B.S. program, what is your availability for remote internship / full-time engagement with Cypher Matrix?',
-          relatedGap: 'Academic schedule alignment',
-          reason: 'Confirms timeline and workload feasibility.'
-        }
-      ]
-    }, integrityFindings);
-  }
-
+  const skills = skillsAnalysis?.skills || [];
   return applyIntegrityQuestions({
-    technical: [
-      {
-        question: 'How do you handle schema drift or malformed JSON responses when using Gemini structured outputs with Zod?',
-        targetSkill: 'LLM Structured Output & Zod',
-        difficulty: 'advanced',
-        reason: 'Verifies LLM schema enforcement.',
-        whatToLookFor: 'Retry policies, schema feedback loops, and fallback parsing.'
-      }
-    ],
-    projectBased: [
-      {
-        question: 'How did you structure the recruitment pipeline orchestrator?',
-        relatedProject: 'AI Pipeline',
-        reason: 'Assesses state management.',
-        whatToLookFor: 'Shared state, stage tracking, and isolated error boundaries.'
-      }
-    ],
-    behavioral: [
-      {
-        question: 'Describe how you debug generative AI hallucinations.',
-        reason: 'Tests problem solving.'
-      }
-    ],
-    gapProbing: [
-      {
-        question: 'What is your experience with containerization using Docker?',
-        relatedGap: 'Docker deployment',
-        reason: 'Checks containerization depth.'
-      }
-    ]
+    technical: skills.slice(0, 4).map(s => ({ question: 'How did you use ' + s.name + ' and validate the result?',
+      targetSkill: s.name, difficulty: 'intermediate', reason: 'Verify the documented skill.', whatToLookFor: 'Implementation details and an observed outcome.' })),
+    projectBased: (profile?.projects || []).slice(0, 3).map(p => ({ question: 'What did you personally implement in ' + p.name + '?',
+      relatedProject: p.name, reason: 'Clarify project contributions.', whatToLookFor: 'Specific decisions and trade-offs.' })),
+    behavioral: [{ question: 'Describe a time you checked whether a change delivered the expected result.', reason: 'Assess how the candidate validates their work.' }],
+    gapProbing: (gaps || []).slice(0, 3).map(g => ({ question: 'What further evidence can you share for this requirement: ' + g.point + '?',
+      relatedGap: g.point, reason: 'Clarify a documented gap.' }))
   }, integrityFindings);
 }
 
 export function getMockRecommendation(score, skillsAnalysis, questions, profile, integritySummary = null) {
-  const isAlex = (profile?.name || '').includes('Alex');
   const numScore = typeof score === 'number' ? score : (score?.totalScore ?? 80);
 
   // 1. Guardrail: Score < 45 MUST produce 'No'
@@ -1732,25 +1647,7 @@ export function getMockRecommendation(score, skillsAnalysis, questions, profile,
 
   // 3. Score >= 75: 'Hire'
   // Cap confidence at 'medium' for students / interns (< 1 yr professional experience)
-  const isStudentOrJunior = isAlex || (profile?.summary || '').toLowerCase().includes('student') || (profile?.experience || []).length < 2;
-
-  if (isAlex) {
-    return applyIntegrityAdvisoryToRecommendation({
-      recommendation: 'Hire',
-      confidence: 'medium',
-      reasoning: 'Alex Morgan is a strong candidate for an entry-level / intern role. He combines solid MERN stack foundations (React, Node.js, Express, MongoDB Atlas) with practical hands-on experience architecting RAG pipelines using Ollama embeddings and vector search. Gaps in runtime schema validation (Zod) and automated testing frameworks should be onboarded during training.',
-      keyRisks: [
-        'Undergraduate student (graduating 2027); confirm weekly hour availability and exam schedules.',
-        'Production testing suites (Vitest, Jest) and Zod validation require onboarding mentorship.'
-      ],
-      suggestedNextSteps: [
-        'Conduct a 30-minute technical interview focusing on vector indexing and API architecture.',
-        'Review code architecture of his AI Document Intelligence Platform repository.',
-        'Confirm internship start date, weekly availability, and remote collaboration logistics.'
-      ],
-      disclaimer: 'This AI-generated hiring recommendation is advisory only. Hiring decisions must be made by qualified human recruiters in accordance with organizational policies and applicable laws.'
-    }, integritySummary);
-  }
+  const isStudentOrJunior = estimateCandidateExperience(profile).totalYears < 1;
 
   return applyIntegrityAdvisoryToRecommendation({
     recommendation: 'Hire',

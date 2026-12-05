@@ -65,228 +65,120 @@ export function parseJdExperienceRequirements(jdText = '') {
   return { requiredYears, seniorityLevel };
 }
 
-/**
- * Estimates total professional software engineering experience in years from candidate profile.
- * @param {Object} profile
- * @returns {{ totalMonths: number, totalYears: number, isStudentOrIntern: boolean, roleCount: number }}
- */
-export function estimateCandidateExperience(profile = {}) {
-  const expList = profile.experience || [];
-  let totalMonths = 0;
-  let isStudentOrIntern = false;
+export const RUBRIC_VERSION = 'v3.1';
+const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 
-  const summaryText = `${profile.summary || ''} ${JSON.stringify(expList)}`.toLowerCase();
-  if (summaryText.includes('student') || summaryText.includes('intern') || summaryText.includes('apprentice') || summaryText.includes('undergraduate')) {
-    isStudentOrIntern = true;
-  }
-
-  expList.forEach(exp => {
-    const roleText = `${exp.role || ''} ${exp.description || ''} ${exp.company || ''}`.toLowerCase();
-    if (roleText.includes('intern') || roleText.includes('apprentice') || roleText.includes('trainee')) {
-      isStudentOrIntern = true;
-    }
-
-    const start = exp.startDate || '';
-    const end = exp.endDate || '';
-    const dateRangeStr = `${start} ${end} ${exp.role} ${exp.description}`.toLowerCase();
-    
-    // Check for short months range: e.g. "dec 2025 - apr 2026"
-    const monthsRange = dateRangeStr.match(/(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)\s*(?:–|-|to)\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(20\d\d)/i);
-    const yearMatches = dateRangeStr.match(/\b(20\d\d)\b/g);
-
-    if (monthsRange) {
-      totalMonths += 4;
-    } else if (yearMatches && yearMatches.length >= 2) {
-      const y1 = parseInt(yearMatches[0], 10);
-      const y2 = parseInt(yearMatches[1], 10);
-      totalMonths += Math.max(1, (y2 - y1) * 12);
-    } else if (isStudentOrIntern) {
-      totalMonths += 4;
-    } else {
-      totalMonths += 12;
-    }
-  });
-
-  return {
-    totalMonths,
-    totalYears: Math.round((totalMonths / 12) * 10) / 10,
-    isStudentOrIntern,
-    roleCount: expList.length
-  };
+function monthBoundary(value, end, currentMonth) {
+  const text = String(value ?? '').trim().toLowerCase();
+  if (end && /^(present|current|now|ongoing)$/.test(text)) return currentMonth + 1;
+  const numeric = text.match(/^(0?[1-9]|1[012])\/((?:19|20)\d{2})$/);
+  if (numeric) return Number(numeric[2]) * 12 + Number(numeric[1]) - 1 + Number(end);
+  const iso = text.match(/^((?:19|20)\d{2})(?:-(0?[1-9]|1[012])(?:-\d{2})?)?$/);
+  if (iso) return Number(iso[1]) * 12 + (iso[2] ? Number(iso[2]) - 1 + Number(end) : 0);
+  const named = text.match(/^([a-z]{3})[a-z]*\.?[\s,-]+((?:19|20)\d{2})$/);
+  if (named && months.includes(named[1])) return Number(named[2]) * 12 + months.indexOf(named[1]) + Number(end);
+  return null;
 }
 
-/**
- * Deterministically computes numeric candidate score and breakdown using pure code.
- * Strips protected attributes (name, gender, age, email) to uphold responsible hiring.
- *
- * @param {Object} params
- * @param {Array} params.requirementMatches - Array of { requirement, type, status }
- * @param {Object} params.profile - Parsed candidate profile
- * @param {string} [params.jobDescription] - Target JD text for experience fit evaluation
- * @returns {{ totalScore: number, breakdown: Array<{ component: string, weight: number, earned: number, explanation: string }> }}
- */
-export function calculateDeterministicScore({ requirementMatches = [], profile = {}, jobDescription = '' }) {
+function mergedMonths(periods) {
+  let lastEnd = -Infinity;
+  let total = 0;
+  for (const [start, end] of periods.sort((a, b) => a[0] - b[0])) {
+    total += Math.max(0, end - Math.max(start, lastEnd));
+    lastEnd = Math.max(lastEnd, end);
+  }
+  return total;
+}
+
+export function estimateCandidateExperience(profile = {}, asOf = new Date()) {
+  const today = new Date(asOf);
+  const current = today.getUTCFullYear() * 12 + today.getUTCMonth();
+  const work = [], placements = [];
+  const roles = profile.experience || [];
+  for (const role of roles) {
+    const start = monthBoundary(role.startDate, false, current);
+    const end = monthBoundary(role.endDate, true, current);
+    if (start === null || end === null || end <= start || start > current) continue;
+    const internship = /\b(intern(ship)?|apprentice(ship)?|trainee)\b/i.test(role.role || '');
+    (internship ? placements : work).push([start, Math.min(end, current + 1)]);
+  }
+  const totalMonths = mergedMonths(work);
+  const internshipMonths = mergedMonths(placements);
+  return { totalMonths, totalYears: Math.round(totalMonths / 12 * 100) / 100,
+    internshipMonths, combinedMonths: mergedMonths([...work, ...placements]),
+    isStudentOrIntern: !totalMonths && internshipMonths > 0, roleCount: roles.length };
+}
+
+const normalize = text => String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+const nonSpecific = new Set([
+  'ability across an and applications are as at be build building built by candidate demonstrate ',
+  'demonstrated demonstrates design developed developer developing development engineer entry excellent ',
+  'experience familiarity for from had hands has have implemented in include including is it junior ',
+  'knowledge level looking make min minimum of on or our plus practical preferred professional ',
+  'proficiency project projects proven qualifications related relevant required role seeking senior ',
+  'skills software strong team technical that the this to tools understanding use uses using was we ',
+  'were who with within work working years you your ',
+].join('').trim().split(/\s+/));
+
+function terms(text) {
+  return (normalize(text).match(/[a-z][a-z0-9.+#-]*/g) || [])
+    .map(t => t.replace(/[.-]+$/, '')).filter(t => t.length >= 2 && !nonSpecific.has(t));
+}
+
+export function calculateDeterministicScore({ requirementMatches = [], jobRequirements, profile = {}, jobDescription = '', asOf }) {
   const breakdown = [];
-
-  // 1. Required Skills (Weight: 40)
-  const reqItems = requirementMatches.filter(m => m.type === 'required');
-  let reqEarned = 0;
-  let reqExplanation = '';
-
-  if (reqItems.length === 0) {
-    reqEarned = SCORING_RUBRIC.requiredSkills.weight * 0.8;
-    reqExplanation = 'No explicit required skills separated in JD; default baseline applied';
-  } else {
-    let matchSum = 0;
-    reqItems.forEach(item => {
-      if (item.status === 'match') matchSum += 1.0;
-      else if (item.status === 'partial') matchSum += 0.5;
-    });
-    const ratio = matchSum / reqItems.length;
-    reqEarned = Math.round(ratio * SCORING_RUBRIC.requiredSkills.weight * 10) / 10;
-    reqExplanation = `Matched ${matchSum}/${reqItems.length} required criteria (${Math.round(ratio * 100)}% match rate)`;
-  }
-  breakdown.push({
-    component: SCORING_RUBRIC.requiredSkills.name,
-    weight: SCORING_RUBRIC.requiredSkills.weight,
-    earned: reqEarned,
-    explanation: reqExplanation
-  });
-
-  // 2. Preferred Skills (Weight: 15)
-  const prefItems = requirementMatches.filter(m => m.type === 'preferred');
-  let prefEarned = 0;
-  let prefExplanation = '';
-
-  if (prefItems.length === 0) {
-    prefEarned = SCORING_RUBRIC.preferredSkills.weight * 0.7;
-    prefExplanation = 'No explicit preferred skills listed; standard baseline credited';
-  } else {
-    let matchSum = 0;
-    prefItems.forEach(item => {
-      if (item.status === 'match') matchSum += 1.0;
-      else if (item.status === 'partial') matchSum += 0.5;
-    });
-    const ratio = matchSum / prefItems.length;
-    prefEarned = Math.round(ratio * SCORING_RUBRIC.preferredSkills.weight * 10) / 10;
-    prefExplanation = `Satisfied ${matchSum}/${prefItems.length} preferred qualifications (${Math.round(ratio * 100)}%)`;
-  }
-  breakdown.push({
-    component: SCORING_RUBRIC.preferredSkills.name,
-    weight: SCORING_RUBRIC.preferredSkills.weight,
-    earned: prefEarned,
-    explanation: prefExplanation
-  });
-
-  // 3. Relevant Experience Fit (Weight: 20)
-  const { requiredYears, seniorityLevel } = parseJdExperienceRequirements(jobDescription);
-  const candExp = estimateCandidateExperience(profile);
-
-  let expEarned = 0;
-  let expExplanation = '';
-
-  if (jobDescription && (requiredYears >= 5 || seniorityLevel === 'senior')) {
-    // Senior role (5+ years required)
-    if (candExp.totalYears < 1.0 || candExp.isStudentOrIntern) {
-      expEarned = 4;
-      expExplanation = `Senior role requires ${requiredYears}+ yrs exp; candidate has ~${candExp.totalYears} yrs (${candExp.roleCount > 0 ? 'internship/apprenticeship' : 'academic projects only'}). Heavy seniority gap.`;
-    } else if (candExp.totalYears < 3.0) {
-      expEarned = 10;
-      expExplanation = `Senior role requires ${requiredYears}+ yrs exp; candidate has ${candExp.totalYears} yrs. Substantial experience gap.`;
-    } else if (candExp.totalYears < 5.0) {
-      expEarned = 15;
-      expExplanation = `Senior role requires ${requiredYears}+ yrs exp; candidate has ${candExp.totalYears} yrs. Moderate experience shortfall.`;
+  let incomplete = false;
+  let applicableWeight = 100;
+  const add = (rubric, earned, explanation, status = 'scored') =>
+    breakdown.push({ component: rubric.name, weight: rubric.weight, earned, explanation, status });
+  for (const type of ['required', 'preferred']) {
+    const rubric = SCORING_RUBRIC[type + 'Skills'];
+    const items = new Map(requirementMatches.filter(m => m.type === type && normalize(m.requirement))
+      .map(m => [normalize(m.requirement), m]));
+    const declared = jobRequirements?.[type];
+    const preferredSection = /(?:^|\n)\s*(?:preferred(?: qualifications| skills| requirements)?|nice[- ]to[- ]have)\s*:\s*(?!none\b|n\/a\b)(?:[-•]\s*)?[a-z]/i.test(jobDescription.trim());
+    const missingAnalysis = (type === 'preferred' && preferredSection && !items.size) || (jobRequirements && !Array.isArray(declared)) ||
+      (declared || []).some(req => !items.has(normalize(req)));
+    if (missingAnalysis || (!items.size && (type === 'required' || incomplete))) {
+      incomplete = true;
+      add(rubric, null, 'Insufficient evidence: required analysis is incomplete.', 'insufficient_evidence');
+    } else if (!items.size) {
+      applicableWeight -= rubric.weight;
+      add(rubric, null, 'No preferred requirements listed. Total is normalized across applicable weights.', 'not_applicable');
     } else {
-      expEarned = 20;
-      expExplanation = `Verified ${candExp.totalYears} yrs experience satisfying senior threshold.`;
-    }
-  } else if (jobDescription && (requiredYears >= 2 || seniorityLevel === 'mid')) {
-    // Mid-level role (2-4 years)
-    if (candExp.totalYears < 1.0 || candExp.isStudentOrIntern) {
-      expEarned = 8;
-      expExplanation = `Mid-level role requires ${requiredYears}+ yrs; candidate has ~${candExp.totalYears} yrs internship/apprenticeship experience.`;
-    } else if (candExp.totalYears < 2.0) {
-      expEarned = 14;
-      expExplanation = `Candidate has ${candExp.totalYears} yrs experience; partially satisfies mid-level requirement.`;
-    } else {
-      expEarned = 20;
-      expExplanation = `Verified ${candExp.totalYears} yrs experience satisfying role requirement.`;
-    }
-  } else {
-    // Baseline or Entry-level / Intern role
-    if (candExp.roleCount >= 2) {
-      expEarned = 20;
-      expExplanation = `Verified ${candExp.roleCount} relevant engineering roles/internships`;
-    } else if (candExp.roleCount === 1) {
-      expEarned = 16;
-      expExplanation = '1 verified relevant software internship/role';
-    } else {
-      expEarned = 8;
-      expExplanation = 'No formal corporate experience; relying primarily on project portfolio';
+      const sum = [...items.values()].reduce((n, m) => n + (m.status === 'match' ? 1 : m.status === 'partial' ? 0.5 : 0), 0);
+      add(rubric, Math.round(10 * rubric.weight * sum / items.size) / 10,
+        sum + ' of ' + items.size + ' criteria satisfied (partial matches count half).');
     }
   }
 
-  breakdown.push({
-    component: SCORING_RUBRIC.relevantExperience.name,
-    weight: SCORING_RUBRIC.relevantExperience.weight,
-    earned: expEarned,
-    explanation: expExplanation
-  });
+  const exp = estimateCandidateExperience(profile, asOf);
+  const { requiredYears } = parseJdExperienceRequirements(jobDescription);
+  const targetMonths = requiredYears ? requiredYears * 12 : 12;
+  const creditedMonths = requiredYears ? exp.totalMonths : exp.combinedMonths;
+  add(SCORING_RUBRIC.relevantExperience, Math.round(200 * Math.min(1, creditedMonths / targetMonths)) / 10,
+    exp.totalMonths + ' dated professional months and ' + exp.internshipMonths + ' internship months. Target: ' + targetMonths + ' months.');
 
-  // 4. Relevant Projects (Weight: 15)
-  const projCount = (profile.projects || []).length;
-  let projEarned = 0;
-  let projExplanation = '';
-
-  if (projCount >= 2) {
-    projEarned = 15;
-    projExplanation = `${projCount} technical projects demonstrating end-to-end implementation`;
-  } else if (projCount === 1) {
-    projEarned = 11;
-    projExplanation = '1 technical project demonstrating stack capabilities';
-  } else {
-    projEarned = 5;
-    projExplanation = 'Limited project portfolio documented';
+  const target = new Set(terms(requirementMatches.length ? requirementMatches.map(m => m.requirement).join(' ') : jobDescription));
+  const evidence = new Set();
+  const projects = new Set();
+  for (const project of profile.projects || []) {
+    const description = normalize([project.description, ...(project.highlights || [])].filter(Boolean).join(' '));
+    const name = normalize(project.name);
+    if (description === name || description.split(' ').length < 3 || evidence.has(description)) continue;
+    if (terms(description).some(term => target.has(term))) {
+      evidence.add(description);
+      projects.add(name || description);
+    }
   }
-  breakdown.push({
-    component: SCORING_RUBRIC.relevantProjects.name,
-    weight: SCORING_RUBRIC.relevantProjects.weight,
-    earned: projEarned,
-    explanation: projExplanation
-  });
+  add(SCORING_RUBRIC.relevantProjects, Math.min(15, projects.size * 7.5),
+    projects.size + ' projects have descriptions or highlights matching this job.');
+  const education = (profile.education || []).filter(e => e.degree && !/^unknown$/i.test(e.degree));
+  const relevant = education.some(e => /\b(computer|software|engineering|cs)\b/i.test([e.degree, e.field].join(' ')));
+  add(SCORING_RUBRIC.educationFit, relevant ? 10 : education.length ? 7.5 : 0,
+    relevant ? 'Relevant degree documented.' : education.length ? 'Other degree documented.' : 'No degree documented.');
 
-  // 5. Education & Academic Fit (Weight: 10)
-  const eduList = profile.education || [];
-  let eduEarned = 0;
-  let eduExplanation = '';
-
-  const hasCsDegree = eduList.some(e => {
-    const text = `${e.degree || ''} ${e.field || ''}`.toLowerCase();
-    return text.includes('computer') || text.includes('software') || text.includes('engineering') || text.includes('cs');
-  });
-
-  if (hasCsDegree) {
-    eduEarned = 10;
-    eduExplanation = 'Degree in Computer Science or related engineering discipline';
-  } else if (eduList.length > 0) {
-    eduEarned = 7.5;
-    eduExplanation = 'Completed undergraduate degree in alternative discipline';
-  } else {
-    eduEarned = 5;
-    eduExplanation = 'Alternative education / self-taught background';
-  }
-  breakdown.push({
-    component: SCORING_RUBRIC.educationFit.name,
-    weight: SCORING_RUBRIC.educationFit.weight,
-    earned: eduEarned,
-    explanation: eduExplanation
-  });
-
-  // Total Score (Sum clamped to 0 - 100)
-  const totalScore = Math.min(100, Math.max(0, Math.round(breakdown.reduce((acc, curr) => acc + curr.earned, 0))));
-
-  return {
-    totalScore,
-    breakdown
-  };
+  const earned = breakdown.reduce((sum, row) => sum + (row.earned ?? 0), 0);
+  return { totalScore: incomplete ? null : Math.round(100 * earned / applicableWeight), applicableWeight,
+    status: incomplete ? 'insufficient_evidence' : 'scored', rubricVersion: RUBRIC_VERSION, breakdown };
 }

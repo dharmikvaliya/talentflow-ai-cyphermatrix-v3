@@ -213,11 +213,11 @@ describe('Real-Mode Fixes & Validation Test Suite', () => {
     const seniorExp = seniorScore.breakdown.find(b => b.component === 'Relevant Industry Experience');
     const entryExp = entryScore.breakdown.find(b => b.component === 'Relevant Industry Experience');
 
-    // Senior role heavily penalizes student experience (4 pts) vs entry role (16 pts)
-    expect(seniorExp.earned).toBe(4);
-    expect(seniorExp.explanation).toContain('Heavy seniority gap');
-    expect(entryExp.earned).toBe(16);
-    expect(seniorScore.totalScore).toBeLessThan(entryScore.totalScore);
+    expect(seniorExp.earned).toBe(0);
+    expect(seniorExp.explanation).toContain('5 internship months');
+    expect(entryExp.earned).toBe(8.3);
+    expect(seniorScore.totalScore).toBeNull();
+    expect(entryScore.totalScore).toBeNull();
   });
 
   // 6. Recommendation: Cap confidence at medium for < 1 year experience & enforce guardrails

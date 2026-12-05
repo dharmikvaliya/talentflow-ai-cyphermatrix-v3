@@ -128,7 +128,7 @@ export function verifyEvidenceGrounding(skillsData, profile, rawText = '') {
           reasoning = `${reasoning} [Downgraded to missing: cited quote was not verified in raw resume text]`;
         }
       }
-    } else if (status === 'match') {
+    } else if (status === 'match' || status === 'partial') {
       status = 'missing';
       reasoning = `${reasoning} [Downgraded to missing: no supporting evidence provided]`;
     }
@@ -190,7 +190,7 @@ export function verifyEvidenceGrounding(skillsData, profile, rawText = '') {
 export function isSkillsAnalysisRawComplete(rawJson) {
   if (!rawJson || typeof rawJson !== 'object') return false;
   return (
-    ('jobRequirements' in rawJson) &&
+    Array.isArray(rawJson.jobRequirements?.required) && Array.isArray(rawJson.jobRequirements?.preferred) &&
     ('skills' in rawJson) &&
     ('requirementMatches' in rawJson) &&
     ('summary' in rawJson)

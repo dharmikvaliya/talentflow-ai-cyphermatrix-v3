@@ -1,8 +1,8 @@
 import OpenAI from 'openai';
 import {
-  getMockResumeParserResponse,
-  getMockSkillsAnalysisResponse,
-  getMockScoringExplanation,
+  parseSubmittedResume,
+  matchSubmittedJob,
+  explainSubmittedScore,
   getMockInterviewQuestions,
   getMockRecommendation
 } from './mockResponses.js';
@@ -770,11 +770,11 @@ class LLMService {
   _generateMockResponse(agentName, context = {}) {
     switch (agentName) {
       case 'resumeParser':
-        return getMockResumeParserResponse(context.rawText || '');
+        return parseSubmittedResume(context.rawText || '');
       case 'skillsAnalysis':
-        return getMockSkillsAnalysisResponse(context.profile, context.jobDescription, context.rawText || '');
+        return matchSubmittedJob(context.profile, context.jobDescription, context.rawText || '');
       case 'scoring':
-        return getMockScoringExplanation(context.breakdown, context.profile);
+        return explainSubmittedScore(context.requirementMatches);
       case 'interviewQuestions':
         return getMockInterviewQuestions(
           context.profile,

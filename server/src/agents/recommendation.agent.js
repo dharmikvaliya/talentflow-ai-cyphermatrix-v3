@@ -19,6 +19,7 @@ export const inputSchema = z.object({
   scoring: fullScoringOutputSchema,
   interviewQuestions: interviewQuestionsOutputSchema,
   jobDescription: z.string().optional(),
+  verification: z.object({ status: z.string(), claims: z.array(z.object({ claim: z.string(), status: z.string() })) }).nullish(),
   integritySummary: z.object({
     riskLevel: z.enum(['low', 'medium', 'high']),
     confidence: z.number(),
@@ -112,9 +113,9 @@ export function enforceScoreGuardrail(recommendationData, totalScore, profile = 
   }
 
   return {
+    ...recommendationData,
     keyRisks,
     suggestedNextSteps,
-    ...recommendationData,
     recommendation: adjustedRecommendation,
     confidence: adjustedConfidence,
     reasoning: sanitizedReasoning,
@@ -132,8 +133,13 @@ export async function run(input) {
   // 1. Validate Input
   const validatedInput = inputSchema.parse(input);
 
+  if (validatedInput.scoring.totalScore === null) {
+    return outputSchema.parse({ recommendation: 'Pending evidence', confidence: 'low',
+      reasoning: 'The job requirement analysis is incomplete.', suggestedNextSteps: ['Complete the requirement analysis and retry scoring.'] });
+  }
   const userPrompt = `Evaluation Summary:
 <UNTRUSTED_RESUME_DATA>
+Repository findings (an unavailable repository is neutral): ${JSON.stringify(validatedInput.verification ?? null)}
 Candidate Name: ${validatedInput.profile.name}
 Total Objective Score: ${validatedInput.scoring.totalScore} / 100
 Score Breakdown:

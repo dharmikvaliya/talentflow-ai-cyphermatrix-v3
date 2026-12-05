@@ -68,10 +68,17 @@ export async function run(input) {
 
   // 2. Deterministic Code Calculation (Mathematical Rubric with Experience Fit)
   const deterministicResult = calculateDeterministicScore({
+    jobRequirements: validatedInput.skillsAnalysis.jobRequirements,
+    asOf: input.asOf,
     requirementMatches: validatedInput.skillsAnalysis.requirementMatches,
     profile: validatedInput.profile,
     jobDescription: validatedInput.jobDescription || ''
   });
+
+  if (deterministicResult.totalScore === null) {
+    return outputSchema.parse({ ...deterministicResult, strengths: [], gaps: [],
+      scoreExplanation: 'Insufficient evidence. Complete the job requirement analysis before scoring.' });
+  }
 
   // 3. Prepare Anonymized / Protected-Attribute-Free Context for LLM
   const sanitizedProfile = sanitizeProfileForScoring(validatedInput.profile);
@@ -100,6 +107,7 @@ Provide strengths, gaps, and score explanation according to instructions. Output
     userPrompt,
     temperature: 0.1,
     context: {
+      requirementMatches: validatedInput.skillsAnalysis.requirementMatches,
       breakdown: deterministicResult.breakdown,
       profile: validatedInput.profile,
       totalScore: deterministicResult.totalScore
@@ -125,6 +133,7 @@ ${JSON.stringify(parseResult.error.format(), null, 2)}`;
       userPrompt: retryPrompt,
       temperature: 0.0,
       context: {
+        requirementMatches: validatedInput.skillsAnalysis.requirementMatches,
         breakdown: deterministicResult.breakdown,
         profile: validatedInput.profile,
         totalScore: deterministicResult.totalScore
@@ -139,8 +148,7 @@ ${JSON.stringify(parseResult.error.format(), null, 2)}`;
   const explanationData = parseResult.success
     ? parseResult.data
     : {
-        strengths: [{ point: 'Strong overall alignment with required technologies', evidence: 'Verified across resume' }],
-        gaps: [{ point: 'Specific production scale depth needs verification', severity: 'low', evidence: null }],
+        strengths: [], gaps: [],
         scoreExplanation: `The candidate achieved a score of ${deterministicResult.totalScore}/100 based on standard rubric evaluation.`
       };
 
@@ -162,8 +170,7 @@ ${JSON.stringify(parseResult.error.format(), null, 2)}`;
     .replace(/\b(outstanding|rare|remarkable|stellar|unmatched)\b/gi, 'solid');
 
   const fullResult = {
-    totalScore: deterministicResult.totalScore,
-    breakdown: deterministicResult.breakdown,
+    ...deterministicResult,
     strengths: explanationData.strengths,
     gaps: explanationData.gaps,
     scoreExplanation: `${codeNarrativeLead} ${sanitizedExplanation}`.trim()

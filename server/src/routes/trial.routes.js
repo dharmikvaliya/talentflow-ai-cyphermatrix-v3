@@ -19,6 +19,7 @@ const ensureTrialOnly = async (req, res, next) => {
     if (!run.isTrial) {
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Only trial runs are publicly accessible.' } });
     }
+    req.trialRun = run;
     next();
   } catch (err) {
     next(err);

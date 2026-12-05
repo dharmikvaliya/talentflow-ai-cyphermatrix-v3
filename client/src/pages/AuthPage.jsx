@@ -30,7 +30,7 @@ export default function AuthPage() {
       if (mode === 'login') {
         await login(email, password);
       } else if (mode === 'register') {
-        await register({ name, email, password, role, organizationId });
+        await register({ name, email, password, role });
       } else {
         await bootstrapAdmin({ name, email, password, organizationId, bootstrapSecret });
       }
@@ -94,14 +94,14 @@ export default function AuthPage() {
               {mode === 'login'
                 ? 'Sign in to your workspace'
                 : mode === 'register'
-                  ? 'Create a team account'
+                  ? 'Create a workspace'
                   : 'Bootstrap Organization Admin'}
             </h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '4px' }}>
               {mode === 'login'
                 ? 'Access assigned jobs, candidate scorecards, and evaluation reports.'
                 : mode === 'register'
-                  ? 'Public sign-up creates Recruiter, Hiring Manager, or Reviewer accounts.'
+                  ? 'Create a separate workspace. An existing team’s admin can add members from its Users page.'
                   : 'Securely initializes the first Admin account for an organization.'}
             </p>
           </div>
@@ -167,7 +167,7 @@ export default function AuthPage() {
               </div>
             )}
 
-            {mode !== 'login' && (
+            {mode === 'bootstrap' && (
               <div className="form-group">
                 <label className="form-label" htmlFor="auth-org">Organization ID</label>
                 <input
@@ -182,7 +182,7 @@ export default function AuthPage() {
 
             {mode === 'bootstrap' && (
               <div className="form-group">
-                <label className="form-label" htmlFor="auth-secret">Bootstrap Secret (if configured)</label>
+                <label className="form-label" htmlFor="auth-secret">Bootstrap Secret</label>
                 <input
                   id="auth-secret"
                   className="form-input"

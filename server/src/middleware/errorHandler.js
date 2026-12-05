@@ -34,6 +34,10 @@ export function errorHandler(err, req, res, next) {
     });
   }
 
+  if (err.name === 'VersionError') {
+    return res.status(409).json({ error: { code: 'RECORD_CHANGED', message: 'This record changed. Refresh and retry.' } });
+  }
+
   // Handle custom status errors or standard exceptions
   const statusCode = err.status || err.statusCode || 500;
   const errorCode = err.code || (statusCode === 404 ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR');

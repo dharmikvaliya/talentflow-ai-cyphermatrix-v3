@@ -12,6 +12,7 @@ const resumeVersionSchema = new mongoose.Schema({
     required: true,
     default: 1
   },
+  repositoryUrl: { type: String, default: null },
   fileName: {
     type: String,
     required: true

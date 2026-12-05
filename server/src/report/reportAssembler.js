@@ -51,13 +51,17 @@ export function assembleFinalReport(outputs, stageTraces = []) {
       headline: parser.summary ? parser.summary.substring(0, 120) + '...' : null,
       overview: parser.summary || 'Candidate profile extracted successfully from resume.'
     },
+    evidenceVerification: outputs.evidenceVerification ?? null,
     identifiedSkills: skills.skills || [],
     jobMatchResults: {
       jobRequirements: skills.jobRequirements || { required: [], preferred: [], experienceLevel: null },
       requirementMatches: skills.requirementMatches || []
     },
     scoreAndBreakdown: {
-      totalScore: scoring.totalScore || 0,
+      totalScore: scoring.totalScore ?? null,
+      status: scoring.status,
+      applicableWeight: scoring.applicableWeight,
+      rubricVersion: scoring.rubricVersion,
       breakdown: scoring.breakdown || [],
       scoreExplanation: scoring.scoreExplanation || ''
     },
@@ -102,6 +106,14 @@ export function assembleFinalReport(outputs, stageTraces = []) {
  * @returns {string} Markdown text
  */
 export function generateMarkdownReport(report) {
+  const verification = report.evidenceVerification;
+  const repositorySection = verification ? [
+    '## Repository evidence',
+    escapeMarkdownAndHtml(verification.status + ' — ' + verification.reason),
+    'Checked: ' + verification.checkedAt,
+    ...verification.claims.map(c => '- ' + escapeMarkdownAndHtml(c.claim) + ' — ' + c.status +
+      (c.passage ? ' (' + escapeMarkdownAndHtml(c.file) + ', line ' + c.line + ', blob ' + c.blobSha + '): ' + escapeMarkdownAndHtml(c.passage) : ''))
+  ].join('\n\n') : '';
   const dateStr = new Date().toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -119,7 +131,7 @@ export function generateMarkdownReport(report) {
 **Date of Analysis:** ${dateStr}  
 **Execution Mode:** **${providerLabel}** (\`${modelLabel}\`)${fallbackNotice}  
 **Overall Recommendation:** **${report.recommendation.recommendation.toUpperCase()}** (${report.recommendation.confidence} confidence)  
-**Deterministic Score:** **${report.scoreAndBreakdown.totalScore} / 100**  
+**Deterministic Score:** **${report.scoreAndBreakdown.totalScore == null ? 'Insufficient evidence' : report.scoreAndBreakdown.totalScore + ' / 100'}**
 
 ---
 
@@ -134,8 +146,8 @@ ${escapeMarkdownAndHtml(report.candidateSummary.overview)}
 
 | Component | Weight | Earned Score | Evaluation Criteria / Explanation |
 | :--- | :---: | :---: | :--- |
-${report.scoreAndBreakdown.breakdown.map(b => `| **${escapeMarkdownAndHtml(b.component)}** | ${b.weight} pts | **${b.earned}** pts | ${escapeMarkdownAndHtml(b.explanation)} |`).join('\n')}
-| **TOTAL** | **100 pts** | **${report.scoreAndBreakdown.totalScore} pts** | *Computed via deterministic mathematical scoring engine* |
+${report.scoreAndBreakdown.breakdown.map(b => `| **${escapeMarkdownAndHtml(b.component)}** | ${b.weight} pts | **${b.earned ?? '—'}** pts | ${escapeMarkdownAndHtml(b.explanation)} |`).join('\n')}
+| **TOTAL** | **${report.scoreAndBreakdown.applicableWeight ?? 100} applicable pts** | **${report.scoreAndBreakdown.totalScore == null ? 'Insufficient evidence' : report.scoreAndBreakdown.totalScore + ' / 100'}** | *Computed via deterministic mathematical scoring engine* |
 
 ### Scoring Narrative
 ${escapeMarkdownAndHtml(report.scoreAndBreakdown.scoreExplanation)}
@@ -148,6 +160,8 @@ ${report.strengths.map((s, idx) => {
   const cleanEvidence = escapeMarkdownAndHtml(s.evidence || '');
   return `${idx + 1}. **${cleanPoint}**  \n   *Verified Resume Evidence:* "${cleanEvidence}"`;
 }).join('\n\n')}
+
+${repositorySection}
 
 ---
 

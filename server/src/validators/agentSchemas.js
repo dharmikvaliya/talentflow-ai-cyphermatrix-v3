@@ -104,7 +104,8 @@ export const skillsAnalysisOutputSchema = z.object({
 export const scoreBreakdownItemSchema = z.object({
   component: z.string(),
   weight: z.number(),
-  earned: z.number(),
+  earned: z.number().nullable(),
+  status: z.string().optional(),
   explanation: z.string()
 });
 
@@ -126,7 +127,10 @@ export const scoringLLMExplanationSchema = z.object({
 });
 
 export const fullScoringOutputSchema = z.object({
-  totalScore: z.number().min(0).max(100),
+  totalScore: z.number().min(0).max(100).nullable(),
+  status: z.enum(['scored', 'insufficient_evidence']).optional(),
+  rubricVersion: z.string().optional(),
+  applicableWeight: z.number().optional(),
   breakdown: z.array(scoreBreakdownItemSchema),
   strengths: z.array(strengthItemSchema).default([]),
   gaps: z.array(gapItemSchema).default([]),
@@ -173,7 +177,7 @@ export const interviewQuestionsOutputSchema = z.object({
  * Stage 5: Hiring Recommendation Agent Output Schema
  */
 export const recommendationOutputSchema = z.object({
-  recommendation: z.enum(['Hire', 'Maybe', 'No']),
+  recommendation: z.enum(['Hire', 'Maybe', 'No', 'Pending evidence']),
   confidence: z.enum(['low', 'medium', 'high']).default('medium'),
   reasoning: z.string(),
   keyRisks: z.array(z.string()).default([]),
@@ -203,8 +207,17 @@ export const finalReportSchema = z.object({
     }),
     requirementMatches: z.array(requirementMatchSchema)
   }),
+  evidenceVerification: z.object({
+    status: z.enum(['supported', 'unverified']), checkedAt: z.string(), repositoryUrl: z.string().nullable(), reason: z.string(),
+    claims: z.array(z.object({ project: z.string(), claim: z.string(), status: z.enum(['supported','unverified']),
+      file: z.string().optional(), line: z.number().optional(), passage: z.string().optional(),
+      blobSha: z.string().optional(), sourceUrl: z.string().optional() }))
+  }).nullish(),
   scoreAndBreakdown: z.object({
-    totalScore: z.number(),
+    totalScore: z.number().nullable(),
+    status: z.enum(['scored', 'insufficient_evidence']).optional(),
+    rubricVersion: z.string().optional(),
+    applicableWeight: z.number().optional(),
     breakdown: z.array(scoreBreakdownItemSchema),
     scoreExplanation: z.string()
   }),

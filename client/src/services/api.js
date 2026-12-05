@@ -47,16 +47,36 @@ export const getJob = (id) => api.get(`/jobs/${id}`);
 export const updateJob = (id, payload) => api.patch(`/jobs/${id}`, payload);
 
 // Candidates & Analysis
-export const uploadResume = async (file, strategy = 'initial', candidateId = null) => {
+export const uploadResume = async (file, strategy = 'initial', candidateId = null, jobId = null, repositoryUrl = '') => {
   const formData = new FormData();
   formData.append('resume', file);
   if (strategy) formData.append('strategy', strategy);
   if (candidateId) formData.append('candidateId', candidateId);
 
+  if (jobId) formData.append('jobId', jobId);
+  if (repositoryUrl.trim()) formData.append('repositoryUrl', repositoryUrl.trim());
   return api.post('/candidates/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 };
+
+export const listCandidates = () => api.get('/candidates');
+export const listVersions = id => api.get('/candidates/' + id + '/versions');
+export const compareVersions = (id, first, second) => api.get('/candidates/' + id + '/versions/' + first + '/compare/' + second);
+export const clearReviewHold = (id, reason) => api.post('/runs/' + id + '/security-review', { reason });
+
+export async function downloadReport(runId, format, isTrial) {
+  const prefix = isTrial ? '/trial/runs/' : '/runs/';
+  const blob = await api.get(prefix + runId + (format === 'md' ? '/report.md' : '/export/json'), { responseType: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'evaluation-' + runId + '.' + format;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export const getCandidate = (candidateId) => api.get(`/candidates/${candidateId}`);
 export const compareCandidates = (candidateA, candidateB) =>

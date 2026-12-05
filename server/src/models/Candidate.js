@@ -11,6 +11,7 @@ const candidateSchema = new mongoose.Schema({
     default: 'org_default',
     index: true
   },
+  isTrial: { type: Boolean, default: false },
   jobId: {
     type: String,
     default: null,

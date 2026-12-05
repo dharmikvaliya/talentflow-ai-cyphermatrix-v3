@@ -12,7 +12,7 @@ import {
   Layers,
   FileCheck2
 } from 'lucide-react';
-import { getWorkflowRun, getTrialRun, retryWorkflowStage, updateRunReview } from '../services/api';
+import { getWorkflowRun, getTrialRun, retryWorkflowStage, clearReviewHold, updateRunReview } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PipelineView from '../components/PipelineView';
 import SkillsTab from '../components/SkillsTab';
@@ -31,6 +31,7 @@ export default function RunPage({ isTrialMode = false }) {
   const [run, setRun] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [reason, setReason] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
   const [showPipeline, setShowPipeline] = useState(true);
 
@@ -48,18 +49,13 @@ export default function RunPage({ isTrialMode = false }) {
 
   useEffect(() => {
     fetchRun();
-    const interval = setInterval(() => {
-      setRun((prevRun) => {
-        if (prevRun && (prevRun.status === 'completed' || prevRun.status === 'failed')) {
-          clearInterval(interval);
-          return prevRun;
-        }
-        fetchRun();
-        return prevRun;
-      });
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [id, fetchRun]);
+  }, [fetchRun]);
+
+  useEffect(() => {
+    if (!run || !['running','pending'].includes(run.status)) return;
+    const timer = setInterval(fetchRun, 1500);
+    return () => clearInterval(timer);
+  }, [run?.status, fetchRun]);
 
   const handleRetryStage = async (stageKey) => {
     try {
@@ -102,6 +98,7 @@ export default function RunPage({ isTrialMode = false }) {
 
   const candidateName = parserOutput?.name || run?.candidateId?.fileName || 'Candidate';
   const canShortlist = !isTrialMode && user && hasPermission('candidate:shortlist');
+  const hold = run?.requiresClearance;
   const canExport = isTrialMode || (user && hasPermission('report:export'));
 
   const tabs = [
@@ -129,7 +126,7 @@ export default function RunPage({ isTrialMode = false }) {
           </Link>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <h1 style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-main)' }}>
-              {candidateName}
+              {candidateName} {run?.versionNumber && <small>· Revision {run.versionNumber}</small>}
             </h1>
             <StatusBadge status={run?.status || 'pending'} />
             {run?.shortlistStatus && <StatusBadge status={run.shortlistStatus} />}
@@ -145,7 +142,7 @@ export default function RunPage({ isTrialMode = false }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           {canShortlist && (
             <>
-              <Button variant="outline" size="sm" onClick={() => handleShortlistDecision('approved')}>
+              <Button variant="outline" size="sm" disabled={run?.status !== 'completed' || (hold && !run?.securityReview)} onClick={() => handleShortlistDecision('approved')}>
                 Shortlist
               </Button>
               <Button variant="outline" size="sm" onClick={() => handleShortlistDecision('escalated')}>
@@ -181,6 +178,20 @@ export default function RunPage({ isTrialMode = false }) {
         </div>
       )}
 
+      {hold && <section className="card">
+        <h3>Review hold</h3>
+        {run.securityReview ? <p>Cleared by {run.securityReview.reviewerName} on {new Date(run.securityReview.reviewedAt).toLocaleString()}. {run.securityReview.reason}</p>
+          : <p>Approval requires a recorded security review.</p>}
+        {!isTrialMode && !run.securityReview && run.status === 'completed' && hasPermission('security:review') &&
+          <form onSubmit={async e => { e.preventDefault(); try { await clearReviewHold(id, reason); setReason(''); await fetchRun(); } catch (err) { setError(err.message); } }}>
+            <label htmlFor="clearance">Review findings</label>
+            <textarea required id="clearance" className="form-textarea" value={reason} onChange={e => setReason(e.target.value)} />
+            <Button type="submit" disabled={!reason.trim()}>Record clearance</Button>
+          </form>}
+      </section>}
+      {!isTrialMode && hasPermission('candidate:upload') && run?.status === 'completed' &&
+        <Button variant="outline" size="sm" onClick={() => handleRetryStage('resumeParser')}>Re-evaluate this résumé revision</Button>}
+
       {/* Live Pipeline Visualization */}
       {showPipeline && (
         <PipelineView
@@ -189,6 +200,11 @@ export default function RunPage({ isTrialMode = false }) {
           canRetry={!isTrialMode && hasPermission('candidate:upload')}
         />
       )}
+
+      {showPipeline && run?.draftQuestions?.length > 0 && <details className="card">
+        <summary>Draft interview questions from the masked profile</summary>
+        <ul>{run.draftQuestions.map(q => <li key={q}>{q}</li>)}</ul>
+      </details>}
 
       {/* 9-Tab Navigation */}
       <div className="tabs-header" role="tablist" aria-label="Candidate evaluation sections">
@@ -214,7 +230,7 @@ export default function RunPage({ isTrialMode = false }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '16px' }}>
             <MetricCard
               label="Overall Score"
-              value={scoringOutput ? `${scoringOutput.totalScore}/100` : 'Pending'}
+              value={scoringOutput ? (scoringOutput.totalScore == null ? 'Insufficient evidence' : scoringOutput.totalScore + '/100') : 'Pending'}
               helper="5-dimension deterministic rubric"
             />
             <MetricCard
@@ -274,6 +290,13 @@ export default function RunPage({ isTrialMode = false }) {
           )}
         </div>
       )}
+
+      {activeTab === 'experience' && <section className="card">
+        <h2 className="card-title">Projects in this revision</h2>
+        {!parserOutput?.projects?.length && <p>No projects extracted.</p>}
+        {parserOutput?.projects?.map((p, i) => <article key={i}><h3>{p.name}</h3><p>{p.description}</p>
+          <ul>{p.highlights?.map((h, j) => <li key={j}>{h}</li>)}</ul></article>)}
+      </section>}
 
       {activeTab === 'education' && (
         <div className="card">

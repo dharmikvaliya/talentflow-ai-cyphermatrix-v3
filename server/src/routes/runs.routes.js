@@ -9,6 +9,7 @@ import {
   retryStage,
   downloadMarkdownReport,
   downloadJsonReport,
+  recordSecurityReview,
   updateRunReview,
   listRuns
 } from '../controllers/runs.controller.js';
@@ -42,6 +43,7 @@ router.get('/:id/export/markdown', guardPerm(PERMISSIONS.REPORT_EXPORT), downloa
 router.get('/:id/export/json', guardPerm(PERMISSIONS.REPORT_EXPORT), downloadJsonReport);
 
 // PATCH /api/runs/:id/review - Recruiter human-in-the-loop review
+router.post('/:id/security-review', guardPerm(PERMISSIONS.SECURITY_REVIEW), recordSecurityReview);
 router.patch('/:id/review', guardPerm(PERMISSIONS.CANDIDATE_SHORTLIST), updateRunReview);
 
 // POST /api/runs/:id/stages/:stageKey/retry - Retry failed stage

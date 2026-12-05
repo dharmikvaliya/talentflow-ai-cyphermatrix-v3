@@ -284,7 +284,7 @@ describe('Task 3: Resume Integrity Workflow, Reporting & Verification Questions 
 
     expect(scoreAfterIntegrity.totalScore).toBe(initialScore.totalScore);
     expect(scoreAfterIntegrity.breakdown).toEqual(initialScore.breakdown);
-    expect(scoreAfterIntegrity.totalScore).toBe(85); // Concrete score preserved
+    expect(scoreAfterIntegrity.totalScore).toBe(50); // Required skills and education earned points.
   });
 
   // 7. High integrity risk does not automatically force "No Hire"

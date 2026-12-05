@@ -9,8 +9,8 @@ export async function connectDB() {
     process.exit(1);
   }
 
-  const effectiveUri = uri || 'mongodb://127.0.0.1:27017/talentflow_cyphermatrix';
-  const targetDbName = (process.env.MONGODB_DB_NAME || 'talentflow_cyphermatrix').trim();
+  const effectiveUri = uri || 'mongodb://127.0.0.1:27017/talentflow_cyphermatrix_v3';
+  const targetDbName = (process.env.MONGODB_DB_NAME || 'talentflow_cyphermatrix_v3').trim();
 
   try {
     const conn = await mongoose.connect(effectiveUri, {

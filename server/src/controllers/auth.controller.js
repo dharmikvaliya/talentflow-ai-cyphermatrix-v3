@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import { ROLES, getPermissionsForRole } from '../config/permissions.js';
@@ -31,7 +32,7 @@ function sanitizeUser(user) {
  */
 export async function register(req, res, next) {
   try {
-    const { name, email, password, organizationId, role } = req.body;
+    const { name, email, password, role } = req.body;
     if (!name || !email || !password || String(password).length < 6) {
       return res.status(400).json({
         error: { code: 'INVALID_INPUT', message: 'Name, valid email, and password (min 6 chars) are required.' }
@@ -49,7 +50,8 @@ export async function register(req, res, next) {
     // Security: Public registration NEVER allows ADMIN role
     const allowedPublicRoles = [ROLES.RECRUITER, ROLES.HIRING_MANAGER, ROLES.REVIEWER];
     const assignedRole = allowedPublicRoles.includes(role) ? role : ROLES.RECRUITER;
-    const orgId = (organizationId && String(organizationId).trim()) || 'org_default';
+    // Existing teams provision members through the authenticated admin endpoint.
+    const orgId = 'org_' + crypto.randomUUID();
     const passwordHash = hashPassword(password);
 
     let newUser;
@@ -113,7 +115,7 @@ export async function bootstrapAdmin(req, res, next) {
       });
     }
 
-    if (process.env.ADMIN_BOOTSTRAP_SECRET && bootstrapSecret !== process.env.ADMIN_BOOTSTRAP_SECRET) {
+    if (!process.env.ADMIN_BOOTSTRAP_SECRET || bootstrapSecret !== process.env.ADMIN_BOOTSTRAP_SECRET) {
       return res.status(403).json({
         error: { code: 'INVALID_BOOTSTRAP_SECRET', message: 'Invalid admin bootstrap secret.' }
       });

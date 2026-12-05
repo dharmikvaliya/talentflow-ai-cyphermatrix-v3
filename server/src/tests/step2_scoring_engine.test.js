@@ -33,6 +33,11 @@ describe('Step 2: Scoring Engine Systematic Unit Tests (MOCK MODE)', () => {
 
     edgeCases.forEach(({ requirementMatches, profile }) => {
       const result = calculateDeterministicScore({ requirementMatches, profile });
+      if (!requirementMatches.length) {
+        expect(result.totalScore).toBeNull();
+        expect(result.status).toBe('insufficient_evidence');
+        return;
+      }
       expect(result.totalScore).toBeGreaterThanOrEqual(0);
       expect(result.totalScore).toBeLessThanOrEqual(100);
       expect(Number.isFinite(result.totalScore)).toBe(true);
@@ -113,12 +118,13 @@ describe('Step 2: Scoring Engine Systematic Unit Tests (MOCK MODE)', () => {
       }
     });
 
-    expect(result.totalScore).toBeGreaterThan(0);
+    expect(result.totalScore).toBeNull();
     expect(Number.isNaN(result.totalScore)).toBe(false);
     expect(result.breakdown).toHaveLength(5);
     result.breakdown.forEach(b => {
       expect(Number.isNaN(b.earned)).toBe(false);
-      expect(Number.isFinite(b.earned)).toBe(true);
+      if (b.status === 'insufficient_evidence') expect(b.earned).toBeNull();
+      else expect(Number.isFinite(b.earned)).toBe(true);
     });
   });
 
@@ -131,12 +137,12 @@ describe('Step 2: Scoring Engine Systematic Unit Tests (MOCK MODE)', () => {
 
     const profile = {
       experience: [
-        { company: 'Company A', role: 'Full Stack Engineer' },
+        { company: 'Company A', role: 'Full Stack Engineer', startDate: '2020', endDate: '2021' },
         { company: 'Company B', role: 'Software Engineer' }
       ],
       projects: [
-        { name: 'App 1' },
-        { name: 'App 2' }
+        { name: 'App 1', description: 'Implemented React components for checkout.' },
+        { name: 'App 2', description: 'Stored orders in MongoDB.' }
       ],
       education: [
         { degree: 'B.S.', field: 'Computer Science' }

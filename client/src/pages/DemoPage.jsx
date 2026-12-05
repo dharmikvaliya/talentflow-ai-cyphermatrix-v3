@@ -11,6 +11,8 @@ export default function DemoPage() {
   const [selectedJob, setSelectedJob] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState(null);
+  const [customResume, setCustomResume] = useState('');
+  const [customJob, setCustomJob] = useState('');
   const [remainingRuns, setRemainingRuns] = useState(null);
 
   useEffect(() => {
@@ -29,8 +31,10 @@ export default function DemoPage() {
     setError(null);
     try {
       const res = await createTrialRun({
-        candidateSampleId: selectedCandidate.id,
-        jobDescriptionSampleId: selectedJob.id
+        candidateSampleId: customResume.trim() ? undefined : selectedCandidate.id,
+        customRawText: customResume.trim() || undefined,
+        jobDescriptionSampleId: customJob.trim() ? undefined : selectedJob.id,
+        customJobDescription: customJob.trim() || undefined
       });
       if (res.remainingTrialRuns !== undefined) {
         setRemainingRuns(res.remainingTrialRuns);
@@ -65,14 +69,14 @@ export default function DemoPage() {
             Interactive Demo Sandbox
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9375rem', maxWidth: '720px' }}>
-            Select a synthetic sample resume and job description to see how TalentFlow AI extracts evidence, detects integrity risks, and computes an objective score.
+            Choose samples or enter résumé and job text to see how TalentFlow AI extracts evidence, detects integrity risks, and computes an objective score.
           </p>
         </div>
 
         <div className="alert alert-info" style={{ marginBottom: '24px' }}>
           <Info size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
           <div>
-            <strong>Demo Environment Notice:</strong> This trial uses preloaded synthetic sample data and a single backend-configured evaluation engine. Production candidate records, custom API keys, and unrestricted provider selection are disabled in trial mode.
+            <strong>Demo Environment Notice:</strong> The trial uses one server-selected engine. Anyone with a trial report link can open it. Use anonymized text for a public demo.
             {remainingRuns !== null && ` Remaining trial runs today: ${remainingRuns}.`}
           </div>
         </div>
@@ -155,6 +159,10 @@ export default function DemoPage() {
               </div>
             </div>
 
+            <label className="form-label" htmlFor="trial-resume">Custom résumé text (overrides sample)</label>
+            <textarea className="form-textarea" id="trial-resume" value={customResume} onChange={e => setCustomResume(e.target.value)} />
+            <label className="form-label" htmlFor="trial-job">Custom job text (overrides sample)</label>
+            <textarea className="form-textarea" id="trial-job" value={customJob} onChange={e => setCustomJob(e.target.value)} />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                 <ShieldCheck size={16} color="var(--success)" />
@@ -163,7 +171,7 @@ export default function DemoPage() {
               <Button onClick={handleRunDemo} disabled={isRunning}>
                 {isRunning ? 'Starting Sample Analysis...' : (
                   <>
-                    <Play size={15} /> Run Sample Analysis <ArrowRight size={15} />
+                    <Play size={15} /> Run Analysis <ArrowRight size={15} />
                   </>
                 )}
               </Button>

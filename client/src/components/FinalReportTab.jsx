@@ -1,22 +1,20 @@
 import React from 'react';
 import { Download, Shield, Printer } from 'lucide-react';
-import { getApiBaseUrl } from '../services/api';
+import { downloadReport } from '../services/api';
 import { Button, StatusBadge, LoadingState } from './ui';
 
 export default function FinalReportTab({ report, runId, canExport = true, isTrial = false }) {
+  const [downloadError, setDownloadError] = React.useState('');
   if (!report) {
     return <LoadingState message="Final candidate report is being compiled..." />;
   }
 
-  const baseRunPath = isTrial ? `${getApiBaseUrl()}/trial/runs/${runId}` : `${getApiBaseUrl()}/runs/${runId}`;
-
-  const handleDownloadMarkdown = () => {
-    window.location.href = `${baseRunPath}/report.md`;
+  const download = async format => {
+    setDownloadError('');
+    try { await downloadReport(runId, format, isTrial); }
+    catch (err) { setDownloadError(err.message || 'Download failed.'); }
   };
-
-  const handleDownloadJson = () => {
-    window.location.href = `${baseRunPath}/export/json`;
-  };
+  const scoreLabel = report.scoreAndBreakdown?.totalScore == null ? 'Insufficient evidence' : report.scoreAndBreakdown.totalScore + '/100';
 
   const handlePrintPdf = () => {
     window.print();
@@ -35,10 +33,10 @@ export default function FinalReportTab({ report, runId, canExport = true, isTria
 
         {canExport && (
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <Button variant="outline" size="sm" onClick={handleDownloadMarkdown}>
+            <Button variant="outline" size="sm" onClick={() => download('md')}>
               <Download size={14} /> Markdown (.md)
             </Button>
-            <Button variant="outline" size="sm" onClick={handleDownloadJson}>
+            <Button variant="outline" size="sm" onClick={() => download('json')}>
               <Download size={14} /> JSON (.json)
             </Button>
             <Button size="sm" onClick={handlePrintPdf}>
@@ -48,6 +46,17 @@ export default function FinalReportTab({ report, runId, canExport = true, isTria
         )}
       </div>
 
+      {downloadError && <p role="alert">{downloadError}</p>}
+      {report.evidenceVerification && <section className="card">
+        <h3 className="card-title">GitHub repository evidence</h3>
+        <p>{report.evidenceVerification.status} · {report.evidenceVerification.reason}</p>
+        <p>{report.evidenceVerification.repositoryUrl} · Checked {new Date(report.evidenceVerification.checkedAt).toLocaleString()}</p>
+        {report.evidenceVerification.claims.map(c => <article key={c.claim}>
+          <strong>{c.project}</strong><p>{c.claim} — {c.status}</p>
+          {c.passage && <><blockquote>{c.passage}</blockquote>
+            <a href={c.sourceUrl} target="_blank" rel="noreferrer">{c.file}, line {c.line}</a></>}
+        </article>)}
+      </section>}
       {/* Clean White Report Document */}
       <div className="card printable-report" style={{ marginBottom: 0, padding: '32px' }}>
         <div style={{ borderBottom: '2px solid var(--primary)', paddingBottom: '16px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
@@ -69,7 +78,7 @@ export default function FinalReportTab({ report, runId, canExport = true, isTria
             </div>
             <StatusBadge status={report.recommendation?.recommendation || 'Maybe'} />
             <div style={{ fontSize: '0.875rem', color: 'var(--text-main)', marginTop: '6px' }}>
-              Objective Score: <strong>{report.scoreAndBreakdown?.totalScore}/100</strong>
+              Objective Score: <strong>{scoreLabel}</strong>
             </div>
           </div>
         </div>
@@ -85,7 +94,7 @@ export default function FinalReportTab({ report, runId, canExport = true, isTria
 
         <div style={{ marginBottom: '24px' }}>
           <h3 style={{ fontSize: '1.05rem', fontWeight: 600, marginBottom: '8px', color: 'var(--text-main)' }}>
-            2. Objective Rubric Score Breakdown ({report.scoreAndBreakdown?.totalScore}/100)
+            2. Objective Rubric Score Breakdown ({scoreLabel})
           </h3>
           <div className="table-responsive">
             <table className="custom-table" style={{ marginBottom: '8px' }}>
@@ -102,7 +111,7 @@ export default function FinalReportTab({ report, runId, canExport = true, isTria
                   <tr key={idx}>
                     <td style={{ fontWeight: 600 }}>{b.component}</td>
                     <td>{b.weight} pts</td>
-                    <td><strong>{b.earned} pts</strong></td>
+                    <td><strong>{b.earned == null ? '—' : b.earned + ' pts'}</strong></td>
                     <td style={{ color: 'var(--text-muted)' }}>{b.explanation}</td>
                   </tr>
                 ))}

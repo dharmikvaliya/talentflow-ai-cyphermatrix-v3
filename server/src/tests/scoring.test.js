@@ -19,12 +19,12 @@ describe('Deterministic Scoring Rubric Tests', () => {
 
     const profile = {
       experience: [
-        { company: 'Company A', role: 'SWE' },
+        { company: 'Company A', role: 'SWE', startDate: '2020', endDate: '2021' },
         { company: 'Company B', role: 'SWE Intern' }
       ],
       projects: [
-        { name: 'Project 1' },
-        { name: 'Project 2' }
+        { name: 'Project 1', description: 'Built a React dashboard for orders.' },
+        { name: 'Project 2', description: 'Stored transactions in MongoDB.' }
       ],
       education: [
         { degree: 'B.S.', field: 'Computer Science' }
@@ -69,12 +69,8 @@ describe('Deterministic Scoring Rubric Tests', () => {
 
     // Required: (1 + 0.5 + 0) / 3 = 1.5/3 = 50% * 40 = 20 pts
     // Preferred: 0 / 1 = 0 pts
-    // Experience (1 exp): 16 pts
-    // Projects (1 proj): 11 pts
-    // Education (non-CS): 7.5 pts
-    // Total: 20 + 0 + 16 + 11 + 7.5 = 54.5 -> ~55 pts
-    expect(result.totalScore).toBeGreaterThanOrEqual(50);
-    expect(result.totalScore).toBeLessThan(65);
+    // Undated work and a project title supply no duration or relevant project evidence.
+    expect(result.totalScore).toBe(28);
   });
 
   it('calculates low score for candidate with no matches and no experience', () => {

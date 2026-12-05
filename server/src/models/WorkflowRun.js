@@ -135,6 +135,11 @@ const workflowRunSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  securityReview: { type: mongoose.Schema.Types.Mixed, default: null },
+  repositoryUrl: { type: String, default: null },
+  versionNumber: { type: Number, default: null },
+  evidenceVerification: { type: mongoose.Schema.Types.Mixed, default: null },
+  draftQuestions: { type: [String], default: [] },
   recruiterNotes: {
     type: String,
     default: null
@@ -145,6 +150,7 @@ const workflowRunSchema = new mongoose.Schema({
     default: null
   }
 }, {
+  optimisticConcurrency: true,
   timestamps: true
 });
 

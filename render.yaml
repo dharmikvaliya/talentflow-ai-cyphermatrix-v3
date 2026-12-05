@@ -34,6 +34,8 @@ services:
         value: "5"
       - key: REQUIRE_AUTH
         value: "true"
+      - key: ADMIN_BOOTSTRAP_SECRET
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: MONGODB_DB_NAME

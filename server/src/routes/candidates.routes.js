@@ -3,6 +3,7 @@ import { upload } from '../middleware/upload.js';
 import { enforceAuthUnlessLegacyTest } from '../middleware/auth.js';
 import { hasPermission, PERMISSIONS } from '../config/permissions.js';
 import {
+  listCandidates,
   uploadCandidate,
   getCandidateById,
   getCandidateVersions,
@@ -25,6 +26,7 @@ const guardPerm = (perm) => (req, res, next) => {
 router.post('/upload', guardPerm(PERMISSIONS.CANDIDATE_UPLOAD), upload.single('resume'), uploadCandidate);
 
 // GET /api/candidates/compare - Head-to-head comparison between two candidates
+router.get('/', guardPerm(PERMISSIONS.CANDIDATE_VIEW), listCandidates);
 router.get('/compare', guardPerm(PERMISSIONS.CANDIDATE_VIEW), compareCandidates);
 
 // GET /api/candidates/:id/versions/:v1/compare/:v2 - Compare two versions of candidate

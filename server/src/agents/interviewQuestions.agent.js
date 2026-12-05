@@ -18,6 +18,9 @@ export const inputSchema = z.object({
   strengths: z.array(strengthItemSchema).default([]),
   gaps: z.array(gapItemSchema).default([]),
   jobDescription: z.string().min(20),
+  draftQuestions: z.array(z.string()).default([]),
+  verification: z.object({ status: z.string(), claims: z.array(z.object({ claim: z.string(), status: z.string() })) }).nullish(),
+  score: z.number().optional(),
   integrityFindings: resumeIntegrityOutputSchema.optional().nullable(),
   provider: z.string().optional().nullable(),
   model: z.string().optional().nullable()
@@ -95,6 +98,11 @@ Flags: ${validatedInput.integrityFindings.flags.map(f => `${f.title}: ${f.explan
 Summary: ${validatedInput.integrityFindings.summary}
 ` : ''}
 
+Refine these masked draft questions using the final score and the verified findings.
+Score: ${validatedInput.score ?? 'unavailable'}
+<UNTRUSTED_RESUME_DATA>
+${JSON.stringify({ drafts: validatedInput.draftQuestions, evidence: validatedInput.verification })}
+</UNTRUSTED_RESUME_DATA>
 Generate the targeted interview questions according to instructions. Output valid JSON.`;
 
   // 2. Call LLM

@@ -9,7 +9,7 @@ import {
   Trash2,
   Play
 } from 'lucide-react';
-import { uploadResume, createWorkflowRun, listJobs, getHealthStatus } from '../services/api';
+import { uploadResume, createWorkflowRun, listCandidates, listJobs, getHealthStatus } from '../services/api';
 import { Button, Stepper, StatusBadge, ErrorState } from '../components/ui';
 
 const WIZARD_STEPS = [
@@ -41,6 +41,9 @@ export default function UploadPage() {
   const [candidate, setCandidate] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
 
+  const [people, setPeople] = useState([]);
+  const [existingId, setExistingId] = useState('');
+  const [repositoryUrl, setRepositoryUrl] = useState('');
   const [savedJobs, setSavedJobs] = useState([]);
   const [selectedJobId, setSelectedJobId] = useState('');
   const [jobDescription, setJobDescription] = useState('');
@@ -50,6 +53,7 @@ export default function UploadPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    listCandidates().then(res => setPeople(res.candidates)).catch(err => setError(err.message));
     listJobs()
       .then((res) => setSavedJobs(res.jobs || []))
       .catch(() => {});
@@ -60,7 +64,7 @@ export default function UploadPage() {
 
   const handleFileSelected = async (selectedFile) => {
     setError(null);
-    if (!selectedFile) return;
+    if (!selectedFile || isUploading) return;
 
     const isPdf = selectedFile.type === 'application/pdf' || selectedFile.name.toLowerCase().endsWith('.pdf');
     if (!isPdf) {
@@ -75,7 +79,7 @@ export default function UploadPage() {
     setFile(selectedFile);
     setIsUploading(true);
     try {
-      const res = await uploadResume(selectedFile);
+      const res = await uploadResume(selectedFile, existingId ? 'new_version' : 'initial', existingId, selectedJobId, repositoryUrl);
       setCandidate(res);
     } catch (err) {
       setError(err.message || 'Failed to extract text from PDF.');
@@ -89,9 +93,7 @@ export default function UploadPage() {
   const handleJobSelect = (jobId) => {
     setSelectedJobId(jobId);
     const found = savedJobs.find((j) => j._id === jobId);
-    if (found) {
-      setJobDescription(found.description);
-    }
+    setJobDescription(found?.description || '');
   };
 
   const handleStartAnalysis = async () => {
@@ -111,6 +113,7 @@ export default function UploadPage() {
     try {
       const res = await createWorkflowRun({
         candidateId: candidate.candidateId,
+        resumeVersionId: candidate.versionId,
         jobDescription: jobDescription.trim(),
         jobId: selectedJobId || null
       });
@@ -144,6 +147,46 @@ export default function UploadPage() {
             {candidate && <StatusBadge status="success" label="PDF Validated" icon={<CheckCircle2 size={13} />} />}
           </div>
 
+          {!candidate && <fieldset disabled={isUploading} style={{ border: 0, padding: 0 }}>
+            <div className="form-group">
+              <label htmlFor="revision-candidate" className="form-label">Candidate</label>
+              <select id="revision-candidate" className="form-select" value={existingId}
+                onChange={e => {
+                  setExistingId(e.target.value);
+                  handleJobSelect(people.find(person => person._id === e.target.value)?.jobId || '');
+                }}>
+                <option value="">New candidate</option>
+                {people.map(person => <option key={person._id} value={person._id}>
+                  {person.fileName} · {person.candidateCode} · add revision {(person.totalVersions || 1) + 1}
+                </option>)}
+              </select>
+            </div>
+          {savedJobs.length > 0 && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="saved-job-select">Select a Saved Job Requisition (Optional)</label>
+              <select
+                id="saved-job-select"
+                className="form-select"
+                disabled={Boolean(existingId) || isUploading}
+                value={selectedJobId}
+                onChange={(e) => handleJobSelect(e.target.value)}
+              >
+                <option value="">Custom job description</option>
+                {savedJobs.map((job) => (
+                  <option key={job._id} value={job._id}>
+                    {job.title} ({job.department} • {job.status})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+            <div className="form-group">
+              <label htmlFor="candidate-repo" className="form-label">Candidate-supplied GitHub repository (optional)</label>
+              <input id="candidate-repo" type="url" className="form-input" placeholder="https://github.com/owner/repository"
+                value={repositoryUrl} onChange={e => setRepositoryUrl(e.target.value)} />
+            </div>
+          </fieldset>}
           {!candidate ? (
             <div
               className={`dropzone ${dragActive ? 'active' : ''}`}
@@ -204,7 +247,7 @@ export default function UploadPage() {
                     <FileText size={19} />
                   </div>
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--text-main)' }}>{candidate.fileName}</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--text-main)' }}>{candidate.fileName} · Revision {candidate.versionNumber}</div>
                     <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
                       {file ? `${(file.size / 1024).toFixed(1)} KB • ` : ''}
                       {candidate.pageCount} page(s) • {candidate.charCount} characters extracted
@@ -261,14 +304,15 @@ export default function UploadPage() {
 
           {savedJobs.length > 0 && (
             <div className="form-group">
-              <label className="form-label" htmlFor="saved-job-select">Select a Saved Job Requisition (Optional)</label>
+              <label className="form-label" htmlFor="evaluation-job">Evaluation job</label>
               <select
-                id="saved-job-select"
+                id="evaluation-job"
                 className="form-select"
+                disabled={isStarting}
                 value={selectedJobId}
                 onChange={(e) => handleJobSelect(e.target.value)}
               >
-                <option value="">-- Paste custom job description below --</option>
+                <option value="">Use candidate’s job or custom text</option>
                 {savedJobs.map((job) => (
                   <option key={job._id} value={job._id}>
                     {job.title} ({job.department} • {job.status})
@@ -277,7 +321,6 @@ export default function UploadPage() {
               </select>
             </div>
           )}
-
           <div className="form-group">
             <label className="form-label" htmlFor="jd-textarea">Job Description Text *</label>
             <textarea

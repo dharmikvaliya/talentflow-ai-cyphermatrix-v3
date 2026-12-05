@@ -8,6 +8,7 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
   let baseUrl;
 
   beforeAll(async () => {
+    process.env.ADMIN_BOOTSTRAP_SECRET = 'integration-only-secret';
     return new Promise((resolve) => {
       server = app.listen(0, () => {
         baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -17,6 +18,7 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
   });
 
   afterAll(async () => {
+    delete process.env.ADMIN_BOOTSTRAP_SECRET;
     return new Promise((resolve) => server.close(resolve));
   });
 
@@ -52,7 +54,7 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'First Admin',
+        name: 'First Admin', bootstrapSecret: 'integration-only-secret',
         email: 'admin@org1.com',
         password: 'password123',
         organizationId: 'org_boot'
@@ -67,7 +69,7 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Second Admin',
+        name: 'Second Admin', bootstrapSecret: 'integration-only-secret',
         email: 'admin2@org1.com',
         password: 'password123',
         organizationId: 'org_boot'
@@ -186,7 +188,7 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: 'Org Admin',
+        name: 'Org Admin', bootstrapSecret: 'integration-only-secret',
         email: 'admin@orgfb.com',
         password: 'password123',
         organizationId: 'org_default'
@@ -194,21 +196,18 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
     });
     const { token: adminToken } = await bootRes.json();
 
-    const revRes = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: 'Tech Reviewer',
-        email: 'tech@orgfb.com',
-        password: 'password123',
-        role: 'REVIEWER',
-        organizationId: 'org_default'
-      })
+    const revRes = await fetch(baseUrl + '/api/admin/users', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken },
+      body: JSON.stringify({ name: 'Tech Reviewer', email: 'tech@orgfb.com', password: 'password123', role: 'REVIEWER' })
     });
-    const { token: revToken } = await revRes.json();
+    const { user: reviewer } = await revRes.json();
+    const login = await fetch(baseUrl + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: reviewer.email, password: 'password123' }) });
+    const { token: revToken } = await login.json();
+    memoryJobs.set('feedback-job', { _id: 'feedback-job', organizationId: 'org_default', assignedUserIds: [reviewer.id] });
 
     const run = await initializeWorkflowRun({
-      candidateId: 'cand_fb_1',
+      candidateId: 'cand_fb_1', jobId: 'feedback-job',
       jobDescription: 'Senior Engineer role requiring Node.js and React.'
     });
 

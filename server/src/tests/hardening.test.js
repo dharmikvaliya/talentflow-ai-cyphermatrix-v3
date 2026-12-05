@@ -82,6 +82,7 @@ describe('Phase 6: Hardening, Resilience & Edge Cases', () => {
     // Simulate stage 1 success and stage 2 failure
     run.stages[0].status = 'success';
     run.stages[0].output = { name: 'Sarah Chen', education: [], experience: [], projects: [], skillsListed: ['React'] };
+    run.status = 'failed';
     run.stages[1].status = 'failed';
     run.stages[1].error = 'Simulated network timeout';
 

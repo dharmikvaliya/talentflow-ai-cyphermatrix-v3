@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import Feedback from '../models/Feedback.js';
-import { getRunById, persistWorkflowRun } from '../workflows/recruitment.workflow.js';
+import { scopedRun } from './runs.controller.js';
+import { checkApproval } from '../services/access.service.js';
+import { persistWorkflowRun } from '../workflows/recruitment.workflow.js';
 import { memoryFeedbacks, recordAuditLog } from '../middleware/auth.js';
 import { hasPermission, PERMISSIONS } from '../config/permissions.js';
 
@@ -9,13 +11,7 @@ export async function listFeedbackByRun(req, res, next) {
     const { runId } = req.params;
     const orgId = req.user.organizationId || 'org_default';
 
-    const run = await getRunById(runId);
-    if (!run) {
-      return res.status(404).json({ error: { code: 'RUN_NOT_FOUND', message: 'Workflow run not found.' } });
-    }
-    if ((run.organizationId || 'org_default') !== orgId) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Cross-organization access denied.' } });
-    }
+    const run = await scopedRun(req.user, runId);
 
     let feedbacks = [];
     if (mongoose.connection.readyState === 1) {
@@ -42,16 +38,13 @@ export async function submitFeedback(req, res, next) {
     }
 
     const orgId = req.user.organizationId || 'org_default';
-    const run = await getRunById(runId);
-    if (!run) {
-      return res.status(404).json({ error: { code: 'RUN_NOT_FOUND', message: 'Workflow run not found.' } });
-    }
-    if ((run.organizationId || 'org_default') !== orgId) {
-      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Cross-organization access denied.' } });
-    }
+    const run = await scopedRun(req.user, runId);
 
     const candId = run.candidateId?._id?.toString() || run.candidateId?.toString() || 'unknown';
     const safeDecision = ['shortlist', 'further_review', 'reject'].includes(decision) ? decision : 'further_review';
+
+    const canShortlist = hasPermission(req.user.role, PERMISSIONS.CANDIDATE_SHORTLIST);
+    if (canShortlist && safeDecision === 'shortlist') checkApproval(run);
 
     let feedback;
     if (mongoose.connection.readyState === 1) {
@@ -89,7 +82,7 @@ export async function submitFeedback(req, res, next) {
     }
 
     // Update shortlist status on run if user has shortlist permission
-    if (hasPermission(req.user.role, PERMISSIONS.CANDIDATE_SHORTLIST)) {
+    if (canShortlist) {
       const mapDecision = {
         shortlist: 'shortlisted',
         further_review: 'further_review',

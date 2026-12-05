@@ -1,12 +1,15 @@
 import mongoose from 'mongoose';
 import WorkflowRun from '../models/WorkflowRun.js';
 import Candidate from '../models/Candidate.js';
-import { memoryCandidates } from './candidates.controller.js';
+import { assertAccess, recordScope, requiresClearance, checkApproval, httpError } from '../services/access.service.js';
+import { recordAuditLog } from '../middleware/auth.js';
+import { memoryCandidates, scopedCandidate, getVersion } from './candidates.controller.js';
 import {
   initializeWorkflowRun,
   executeRecruitmentWorkflow,
   retryWorkflowStageById,
   getRunById,
+  persistWorkflowRun,
   memoryWorkflowRuns
 } from '../workflows/recruitment.workflow.js';
 import { generateMarkdownReport } from '../report/reportAssembler.js';
@@ -289,6 +292,8 @@ export async function createTrialRun(req, res, next) {
       trialCandidate = await Candidate.create({
         fileName: `${candidateName.replace(/[^a-zA-Z0-9]/g, '_')}_Trial.txt`,
         filePath: 'trial_memory',
+        organizationId: 'public_trial',
+        isTrial: true,
         fileSize: rawText.length,
         rawText,
         pageCount: 1,
@@ -300,6 +305,8 @@ export async function createTrialRun(req, res, next) {
         _id: id,
         fileName: `${candidateName}_Trial.txt`,
         filePath: 'trial_memory',
+        organizationId: 'public_trial',
+        isTrial: true,
         fileSize: rawText.length,
         rawText,
         pageCount: 1,
@@ -376,7 +383,7 @@ export async function getTrialRun(req, res, next) {
       throw error;
     }
 
-    return res.json({ run });
+    return res.json({ run: { ...(run.toObject ? run.toObject() : run), requiresClearance: requiresClearance(run) } });
   } catch (err) {
     next(err);
   }
@@ -396,29 +403,29 @@ export async function createRun(req, res, next) {
       checkDemoRateLimits(clientIp);
     }
 
-    // Fetch candidate
-    let candidate = null;
-    if (mongoose.connection.readyState === 1 && mongoose.isValidObjectId(candidateId)) {
-      candidate = await Candidate.findById(candidateId);
-    } else {
-      candidate = memoryCandidates.get(candidateId);
+    const candidate = await scopedCandidate(req.user, candidateId);
+    const jobId = req.body.jobId || candidate.jobId || null;
+    await assertAccess(req.user, { jobId, organizationId: req.user.organizationId }, 'job');
+    // Older upload clients supply the job only at run creation. Bind a pool candidate on first use.
+    if (!candidate.jobId && jobId) {
+      if (candidate.save) {
+        const bound = await Candidate.updateOne({ _id: candidate._id, jobId: null }, { jobId });
+        if (!bound.matchedCount) throw httpError(409, 'JOB_CHANGED', 'The candidate job changed. Refresh and retry.');
+      } else {
+        const stored = memoryCandidates.get(String(candidate._id));
+        if (stored.jobId && stored.jobId !== jobId) throw httpError(409, 'JOB_CHANGED', 'The candidate job changed. Refresh and retry.');
+        stored.jobId = jobId;
+      }
     }
-
-    if (!candidate) {
-      const error = new Error(`Candidate ${candidateId} not found`);
-      error.statusCode = 404;
-      error.code = 'CANDIDATE_NOT_FOUND';
-      error.isPublic = true;
-      throw error;
-    }
-
-    // Initialize run record
+    const versionId = resumeVersionId || candidate.activeVersionId;
+    const version = versionId ? await getVersion(candidateId, versionId) : null;
+    const rawText = version?.rawText ?? candidate.rawText;
+    const snapshot = { _id: String(candidate._id), fileName: version?.fileName || candidate.fileName };
+    if (!version) snapshot.rawText = rawText;
     const run = await initializeWorkflowRun({
-      candidateId: candidate,
-      resumeVersionId,
-      provider,
-      model,
-      jobDescription
+      candidateId: snapshot, jobId, organizationId: req.user.organizationId,
+      resumeVersionId: version ? String(version._id) : null, versionNumber: version?.versionNumber,
+      repositoryUrl: version?.repositoryUrl, provider, model, jobDescription
     });
 
     if (process.env.NODE_ENV !== 'test' || process.env.ENABLE_DEMO_RATE_LIMIT === 'true') {
@@ -432,7 +439,7 @@ export async function createRun(req, res, next) {
       try {
         await executeRecruitmentWorkflow({
           runId,
-          rawText: candidate.rawText,
+          rawText,
           provider,
           model,
           jobDescription
@@ -460,7 +467,7 @@ export async function createRun(req, res, next) {
 export async function getRun(req, res, next) {
   try {
     const { id } = req.params;
-    const run = await getRunById(id);
+    const run = req.trialRun || await scopedRun(req.user, id);
 
     if (!run) {
       const error = new Error(`Workflow run ${id} not found`);
@@ -470,7 +477,7 @@ export async function getRun(req, res, next) {
       throw error;
     }
 
-    return res.json({ run });
+    return res.json({ run: { ...(run.toObject ? run.toObject() : run), requiresClearance: requiresClearance(run) } });
   } catch (err) {
     next(err);
   }
@@ -483,6 +490,7 @@ export async function getRun(req, res, next) {
 export async function retryStage(req, res, next) {
   try {
     const { id, stageKey } = req.params;
+    await scopedRun(req.user, id);
     const run = await retryWorkflowStageById(id, stageKey);
     return res.json({
       message: `Retrying stage ${stageKey}`,
@@ -503,7 +511,7 @@ export async function updateRunReview(req, res, next) {
     const { id } = req.params;
     const { decision, notes } = req.body;
 
-    const run = await getRunById(id);
+    const run = req.trialRun || await scopedRun(req.user, id);
     if (!run) {
       const error = new Error(`Workflow run ${id} not found`);
       error.statusCode = 404;
@@ -512,16 +520,23 @@ export async function updateRunReview(req, res, next) {
       throw error;
     }
 
-    run.humanReviewDecision = decision || run.humanReviewDecision;
-    run.recruiterNotes = notes || run.recruiterNotes;
-
-    if (mongoose.connection.readyState === 1 && typeof run.save === 'function') {
-      await run.save();
+    const statuses = { approved: 'shortlisted', rejected: 'rejected', escalated: 'further_review', new: 'new' };
+    if (decision !== undefined && !Object.hasOwn(statuses, decision)) throw httpError(400, 'INVALID_DECISION', 'Unknown review decision.');
+    if (decision === 'approved') checkApproval(run);
+    if (decision) {
+      run.humanReviewDecision = decision === 'new' ? null : decision;
+      run.shortlistStatus = statuses[decision];
     }
+    if (typeof notes === 'string' && notes.trim()) run.recruiterNotes = notes.trim();
+    await persistWorkflowRun(run);
+    if (decision) await recordAuditLog({ organizationId: req.user.organizationId, actorId: req.user.id,
+      actorEmail: req.user.email, actorRole: req.user.role, action: 'RUN_REVIEWED', resourceType: 'WorkflowRun',
+      resourceId: id, details: { decision, resumeVersionId: run.resumeVersionId, clearance: run.securityReview?.reviewedAt } });
 
     return res.json({
       message: 'Review updated successfully',
       runId: id,
+      shortlistStatus: run.shortlistStatus,
       humanReviewDecision: run.humanReviewDecision,
       recruiterNotes: run.recruiterNotes
     });
@@ -537,7 +552,7 @@ export async function updateRunReview(req, res, next) {
 export async function downloadMarkdownReport(req, res, next) {
   try {
     const { id } = req.params;
-    const run = await getRunById(id);
+    const run = req.trialRun || await scopedRun(req.user, id);
 
     if (!run) {
       const error = new Error(`Workflow run ${id} not found`);
@@ -575,7 +590,7 @@ export async function downloadMarkdownReport(req, res, next) {
 export async function downloadJsonReport(req, res, next) {
   try {
     const { id } = req.params;
-    const run = await getRunById(id);
+    const run = req.trialRun || await scopedRun(req.user, id);
 
     if (!run || !run.finalReport) {
       const error = new Error('Report is not ready yet or run not found.');
@@ -604,20 +619,29 @@ export async function downloadJsonReport(req, res, next) {
 export async function listRuns(req, res, next) {
   try {
     const isDbConnected = mongoose.connection.readyState === 1;
+    const scope = await recordScope(req.user);
     let runs = [];
 
     if (isDbConnected) {
-      runs = await WorkflowRun.find()
+      runs = await WorkflowRun.find(scope.filter)
         .sort({ createdAt: -1 })
         .limit(50)
-        .populate('candidateId', 'fileName');
+        .lean();
     } else {
-      runs = Array.from(memoryWorkflowRuns.values()).sort(
+      runs = Array.from(memoryWorkflowRuns.values()).filter(scope.includes).sort(
         (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
       );
     }
 
-    return res.json({ runs });
+    return res.json({ runs: runs.slice(0, 50).map(r => ({
+      _id: r._id, jobId: r.jobId, createdAt: r.createdAt, updatedAt: r.updatedAt || r.createdAt, status: r.status, versionNumber: r.versionNumber,
+      candidateId: { _id: r.candidateId?._id ?? r.candidateId, fileName: r.candidateId?.fileName },
+      jobDescription: r.jobDescription, shortlistStatus: r.shortlistStatus, humanReviewDecision: r.humanReviewDecision,
+      finalReport: r.finalReport && { candidateSummary: { name: r.finalReport.candidateSummary?.name },
+        scoreAndBreakdown: r.finalReport.scoreAndBreakdown, recommendation: r.finalReport.recommendation },
+      approvalHeld: requiresClearance(r) && !r.securityReview,
+      resumeIntegrity: r.resumeIntegrity && { riskLevel: r.resumeIntegrity.riskLevel, reviewRequired: r.resumeIntegrity.reviewRequired }
+    })) });
   } catch (err) {
     next(err);
   }
@@ -639,3 +663,26 @@ export default {
   resetDemoRateLimits,
   TRIAL_SAMPLE_DATA
 };
+
+export async function scopedRun(user, id) {
+  return assertAccess(user, await getRunById(id), 'run');
+}
+
+export async function recordSecurityReview(req, res, next) {
+  try {
+    const run = await scopedRun(req.user, req.params.id);
+    if (run.status !== 'completed' || !requiresClearance(run)) {
+      throw httpError(409, 'NO_REVIEW_HOLD', 'A completed evaluation with a review hold is required.');
+    }
+    const reason = typeof req.body.reason === 'string' && req.body.reason.trim();
+    if (!reason) throw httpError(400, 'REASON_REQUIRED', 'Record the findings that justify clearing this hold.');
+    if (run.securityReview) throw httpError(409, 'ALREADY_REVIEWED', 'The clearance for this evaluation is already recorded.');
+    run.securityReview = { reviewerId: req.user.id, reviewerName: req.user.name, reviewedAt: new Date(), reason,
+      securityStatus: run.securityAssessment?.status, resumeVersionId: run.resumeVersionId };
+    await persistWorkflowRun(run);
+    await recordAuditLog({ organizationId: req.user.organizationId, actorId: req.user.id, actorRole: req.user.role,
+      actorEmail: req.user.email, action: 'SECURITY_REVIEW_CLEARED', resourceType: 'WorkflowRun',
+      resourceId: run._id, details: run.securityReview });
+    res.json({ securityReview: run.securityReview });
+  } catch (err) { next(err); }
+}

@@ -192,9 +192,9 @@ export async function getSystemMonitoring(req, res, next) {
       totalRuns = await WorkflowRun.countDocuments({ organizationId: orgId });
       completedRuns = await WorkflowRun.countDocuments({ organizationId: orgId, status: 'completed' });
       failedRuns = await WorkflowRun.countDocuments({ organizationId: orgId, status: 'failed' });
-      trialRuns = await WorkflowRun.countDocuments({ isTrial: true });
+      trialRuns = await WorkflowRun.countDocuments({ organizationId: orgId, isTrial: true });
     } else {
-      const runs = Array.from(memoryWorkflowRuns.values());
+      const runs = Array.from(memoryWorkflowRuns.values()).filter(r => (r.organizationId || 'org_default') === orgId);
       totalRuns = runs.length;
       completedRuns = runs.filter(r => r.status === 'completed').length;
       failedRuns = runs.filter(r => r.status === 'failed').length;

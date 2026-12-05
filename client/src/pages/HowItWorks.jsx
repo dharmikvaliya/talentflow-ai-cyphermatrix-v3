@@ -38,7 +38,7 @@ const stages = [
     badgeLabel: 'Stage 3 • Deterministic Engine (< 2ms)',
     name: 'Resume Integrity Engine',
     type: 'Deterministic Code Heuristics (< 2ms CPU)',
-    desc: 'Pure, blazing-fast deterministic analysis engine executing 4 forensic tests: keyword stuffing detection (term frequency thresholds), contiguous verbatim JD copy matching (≥ 8-word spans), uncorroborated skill inflation detection (skills in header absent from experience/projects), and dual-signal fairness safeguards (no penalty without dual corroborated signals). Yields an Integrity Score (0–100) and Risk Rating: Low (85–100), Medium (60–84), High (< 60).',
+    desc: 'Checks the résumé for unsupported skill claims, repeated keywords, copied passages, and embedded instructions. Repository verification runs alongside skills matching and records the source passage and time checked. An unavailable integrity analysis requires review.',
     input: 'Raw Resume Text + Target Job Description + Parsed Profile',
     output: 'Integrity Score (0-100), Risk Level (Low/Medium/High), Detected Anomalies & Evidence',
     purpose: 'Forensic detection of resume gaming, AI prompt injection & keyword cramming with score insulation'
@@ -48,7 +48,7 @@ const stages = [
     badgeLabel: 'Stage 4 • Deterministic Rubric',
     name: 'Candidate Scoring Engine',
     type: 'Deterministic Code Rubric (Score Insulation Guarantee)',
-    desc: 'A transparent mathematical rubric computes a 0-100 candidate score: Required Skills (40%), Relevant Experience (20%), Preferred Skills (15%), Relevant Projects (15%), and Education Fit (10%) totaling 100%. The LLM generates concise, evidence-grounded strengths and gap explanations without inventing numerical scores. Score Insulation Guarantee: Integrity flags never subtract points from this capability score.',
+    desc: 'The five weights are required skills (40), experience (20), preferred skills (15), projects (15), and education (10). Missing requirement analysis holds the total. Jobs without preferred criteria use 85 applicable points, normalized to 100. Overlapping roles count once. Projects need relevant descriptions or evidence.',
     input: 'Requirement Matches + Profile + Deterministic Rubric Weights (40/20/15/15/10)',
     output: '0-100 Capability Score, 5-Dimension Breakdown, Grounded Strengths & Gaps',
     purpose: 'Transparent, reproducible candidate evaluation with absolute score insulation from LLM drift'
@@ -58,7 +58,7 @@ const stages = [
     badgeLabel: 'Stage 5 • LLM Agent + Adaptive Routing',
     name: 'Interview Question Agent',
     type: 'LLM Agent + Zod + Conditional Routing',
-    desc: 'Constructs targeted interview questions directly cross-referenced to candidate gaps, verified portfolio projects, and soft skills. Adaptive Routing: Conditionally injects targeted technical probing questions if uncorroborated skills or integrity flags are detected in Stage 3.',
+    desc: 'The masked profile produces draft questions while matching and verification run. Final questions use the capability score, repository findings, and integrity checks.',
     input: 'Profile + Skills Analysis + Scoring Gaps + Integrity Flags',
     output: 'Technical, Project-based, Behavioral, and Adaptive Integrity Verification Questions',
     purpose: 'Adaptive, interview-ready candidate verification guide'
@@ -68,9 +68,9 @@ const stages = [
     badgeLabel: 'Stage 6 • LLM Agent + Guardrails',
     name: 'Hiring Recommendation Agent',
     type: 'LLM Agent + Code Guardrails',
-    desc: 'Synthesizes an advisory recommendation (Strong Hire, Hire, Maybe / Further Review, or Reject) with confidence score, key risks, and next steps. Hard code-level guardrails strictly prevent candidates scoring below 65 from receiving a Hire recommendation.',
+    desc: 'Summarizes the scored evidence and final questions for human review. A blocked submission requires recorded clearance before a recruiter can approve it.',
     input: 'All prior stage outputs (Profile, Matches, Score, Integrity, Questions)',
-    output: 'Recommendation (Strong Hire/Hire/Maybe/Reject), Confidence (0-1), Risks, Next Steps, Human Advisory Disclaimer',
+    output: 'Recommendation (Hire/Maybe/No/Pending evidence), Confidence (low/medium/high), Risks, Next Steps, Human Advisory Disclaimer',
     purpose: 'Objective hiring summary with mandatory Human-in-the-Loop advisory guardrails'
   },
   {

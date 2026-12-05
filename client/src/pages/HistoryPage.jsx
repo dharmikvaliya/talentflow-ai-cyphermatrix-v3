@@ -75,7 +75,7 @@ export default function HistoryPage() {
                 return (
                   <tr key={r._id}>
                     <td style={{ fontWeight: '600' }}>
-                      {candidateName}
+                      {candidateName}{r.versionNumber && ' · v' + r.versionNumber}
                     </td>
                     <td>
                       <span className={`badge badge-${r.status}`}>
@@ -85,7 +85,7 @@ export default function HistoryPage() {
                     <td>
                       {score !== undefined ? (
                         <span style={{ fontWeight: '700', color: score >= 70 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--danger)' }}>
-                          {score} / 100
+                          {score == null ? 'Insufficient evidence' : score + ' / 100'}
                         </span>
                       ) : (
                         <span style={{ color: 'var(--text-muted)' }}>—</span>

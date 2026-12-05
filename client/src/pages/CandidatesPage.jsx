@@ -144,7 +144,7 @@ export default function CandidatesPage() {
                     <tr key={run._id}>
                       <td style={{ fontWeight: 600 }}>{name}</td>
                       <td><StatusBadge status={run.status} /></td>
-                      <td>{score !== undefined ? <strong>{score}/100</strong> : '—'}</td>
+                      <td>{score != null ? <strong>{score}/100</strong> : score === null ? 'Insufficient evidence' : '—'}</td>
                       <td>{rec ? <StatusBadge status={rec} /> : '—'}</td>
                       <td>{integrity ? <StatusBadge status={integrity} /> : '—'}</td>
                       <td>
@@ -157,7 +157,7 @@ export default function CandidatesPage() {
                             onChange={(e) => handleStageUpdate(run._id, e.target.value)}
                           >
                             <option value="new">New</option>
-                            <option value="shortlisted">Shortlisted</option>
+                            <option value="shortlisted" disabled={run.approvalHeld || run.status !== 'completed'}>Shortlisted</option>
                             <option value="further_review">Further Review</option>
                             <option value="rejected">Rejected</option>
                           </select>

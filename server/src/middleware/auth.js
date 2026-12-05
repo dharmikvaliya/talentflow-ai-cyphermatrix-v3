@@ -10,7 +10,12 @@ export const memoryJobs = new Map();
 export const memoryFeedbacks = new Map();
 export const memoryAuditLogs = [];
 
-const getJwtSecret = () => process.env.JWT_SECRET || 'talentflow_dev_fallback_secret_change_in_prod';
+const developmentSecret = crypto.randomBytes(32);
+const getJwtSecret = () => {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production') throw new Error('Configure JWT_SECRET before starting the server.');
+  return developmentSecret;
+};
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -186,22 +191,10 @@ export async function enforceAuthUnlessLegacyTest(req, res, next) {
   const isLegacyTestBypass = process.env.NODE_ENV === 'test' && process.env.REQUIRE_AUTH !== 'true' && !hasAuthHeader;
 
   if (isLegacyTestBypass) {
+    req.user = { id: 'legacy-test', organizationId: 'org_default', role: ROLES.ADMIN, name: 'Test recruiter' };
     return next();
   }
-
-  // In non-test mode, if no token is provided, fail closed unless explicitly disabled
-  if (!hasAuthHeader && process.env.REQUIRE_AUTH !== 'false') {
-    // Allow unauthenticated access ONLY if explicitly in legacy dev mode without auth, otherwise fail closed
-    if (process.env.NODE_ENV === 'production' || process.env.REQUIRE_AUTH === 'true') {
-      return requireAuth(req, res, next);
-    }
-  }
-
-  if (hasAuthHeader) {
-    return requireAuth(req, res, next);
-  }
-
-  next();
+  return requireAuth(req, res, next);
 }
 
 /**

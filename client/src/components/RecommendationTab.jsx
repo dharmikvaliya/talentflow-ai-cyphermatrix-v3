@@ -42,7 +42,7 @@ export default function RecommendationTab({ recommendation, score }) {
             </div>
           </div>
 
-          {score !== undefined && (
+          {score != null && (
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Objective Score</div>
               <div style={{ fontSize: '1.75rem', fontWeight: '800', color: score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--danger)' }}>

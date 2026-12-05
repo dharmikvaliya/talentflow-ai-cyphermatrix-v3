@@ -118,7 +118,7 @@ export default function OverviewPage() {
                     <tr key={run._id}>
                       <td style={{ fontWeight: 600 }}>{candName}</td>
                       <td><StatusBadge status={run.status} /></td>
-                      <td>{score !== undefined ? <strong>{score}/100</strong> : '—'}</td>
+                      <td>{score != null ? <strong>{score}/100</strong> : score === null ? 'Insufficient evidence' : '—'}</td>
                       <td><StatusBadge status={run.shortlistStatus || 'new'} /></td>
                       <td style={{ color: 'var(--text-muted)' }}>
                         {run.createdAt ? new Date(run.createdAt).toLocaleDateString() : '—'}

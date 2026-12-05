@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   FEEDBACK_SUBMIT: 'feedback:submit',
 
   // Reports
+  SECURITY_REVIEW: 'security:review',
   REPORT_EXPORT: 'report:export',
 
   // Administration
