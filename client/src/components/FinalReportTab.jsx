@@ -3,17 +3,19 @@ import { Download, Shield, Printer } from 'lucide-react';
 import { getApiBaseUrl } from '../services/api';
 import { Button, StatusBadge, LoadingState } from './ui';
 
-export default function FinalReportTab({ report, runId, canExport = true }) {
+export default function FinalReportTab({ report, runId, canExport = true, isTrial = false }) {
   if (!report) {
     return <LoadingState message="Final candidate report is being compiled..." />;
   }
 
+  const baseRunPath = isTrial ? `${getApiBaseUrl()}/trial/runs/${runId}` : `${getApiBaseUrl()}/runs/${runId}`;
+
   const handleDownloadMarkdown = () => {
-    window.location.href = `${getApiBaseUrl()}/runs/${runId}/report.md`;
+    window.location.href = `${baseRunPath}/report.md`;
   };
 
   const handleDownloadJson = () => {
-    window.location.href = `${getApiBaseUrl()}/runs/${runId}/export/json`;
+    window.location.href = `${baseRunPath}/export/json`;
   };
 
   const handlePrintPdf = () => {

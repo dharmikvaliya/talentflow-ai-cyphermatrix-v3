@@ -85,6 +85,7 @@ export const updateActiveProvider = (provider, model = null) => api.post('/provi
 // Trial Sandbox
 export const getTrialSampleData = () => api.get('/trial/sample-data');
 export const createTrialRun = (trialPayload) => api.post('/trial/run', trialPayload);
+export const getTrialRun = (runId) => api.get(`/trial/runs/${runId}`);
 
 // Admin
 export const listAdminUsers = () => api.get('/admin/users');

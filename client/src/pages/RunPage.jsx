@@ -12,7 +12,7 @@ import {
   Layers,
   FileCheck2
 } from 'lucide-react';
-import { getWorkflowRun, retryWorkflowStage, updateRunReview } from '../services/api';
+import { getWorkflowRun, getTrialRun, retryWorkflowStage, updateRunReview } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PipelineView from '../components/PipelineView';
 import SkillsTab from '../components/SkillsTab';
@@ -36,7 +36,7 @@ export default function RunPage({ isTrialMode = false }) {
 
   const fetchRun = useCallback(async () => {
     try {
-      const data = await getWorkflowRun(id);
+      const data = isTrialMode ? await getTrialRun(id) : await getWorkflowRun(id);
       setRun(data.run);
       setError(null);
     } catch (err) {
@@ -44,7 +44,7 @@ export default function RunPage({ isTrialMode = false }) {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, isTrialMode]);
 
   useEffect(() => {
     fetchRun();
@@ -295,7 +295,7 @@ export default function RunPage({ isTrialMode = false }) {
       {activeTab === 'execution' && <AgentTraceTab stages={run?.stages || []} />}
 
       {activeTab === 'finalReport' && (
-        <FinalReportTab report={finalReportOutput} runId={id} canExport={canExport} />
+        <FinalReportTab report={finalReportOutput} runId={id} canExport={canExport} isTrial={isTrialMode} />
       )}
     </div>
   );

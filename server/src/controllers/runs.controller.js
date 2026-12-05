@@ -351,6 +351,38 @@ export async function createTrialRun(req, res, next) {
 }
 
 /**
+ * GET /api/trial/runs/:id
+ * Fetches a trial-only workflow run without requiring login.
+ * Strictly blocks access to non-trial (production) runs.
+ */
+export async function getTrialRun(req, res, next) {
+  try {
+    const { id } = req.params;
+    const run = await getRunById(id);
+
+    if (!run) {
+      const error = new Error(`Workflow run ${id} not found`);
+      error.statusCode = 404;
+      error.code = 'RUN_NOT_FOUND';
+      error.isPublic = true;
+      throw error;
+    }
+
+    if (!run.isTrial) {
+      const error = new Error('Access denied: non-trial runs require authentication.');
+      error.statusCode = 403;
+      error.code = 'FORBIDDEN';
+      error.isPublic = true;
+      throw error;
+    }
+
+    return res.json({ run });
+  } catch (err) {
+    next(err);
+  }
+}
+
+/**
  * POST /api/runs
  * Starts asynchronous workflow run.
  */
@@ -601,6 +633,7 @@ export default {
   updateRunReview,
   getTrialSampleData,
   createTrialRun,
+  getTrialRun,
   checkDemoRateLimits,
   recordDemoRun,
   resetDemoRateLimits,

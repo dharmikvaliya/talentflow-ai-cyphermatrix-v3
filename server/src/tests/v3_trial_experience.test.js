@@ -114,4 +114,24 @@ describe('TalentFlow AI V3: Controlled Trial Experience & Sandbox Suite', () => 
     // Reset limit
     process.env.TRIAL_MAX_RUNS_PER_IP = '5';
   });
+
+  it('5. GET /api/trial/runs/:id returns trial runs and blocks non-trial runs with 403', async () => {
+    const { initializeWorkflowRun } = await import('../workflows/recruitment.workflow.js');
+    const trialRun = await initializeWorkflowRun({
+      candidateId: 'trial_cand_test',
+      jobDescription: 'Sample JD for trial run verification.',
+      isTrial: true
+    });
+    const prodRun = await initializeWorkflowRun({
+      candidateId: 'prod_cand_test',
+      jobDescription: 'Sample JD for production run verification.',
+      isTrial: false
+    });
+
+    const okRes = await fetch(`${baseUrl}/api/trial/runs/${trialRun._id}`);
+    expect(okRes.status).toBe(200);
+
+    const blockedRes = await fetch(`${baseUrl}/api/trial/runs/${prodRun._id}`);
+    expect(blockedRes.status).toBe(403);
+  });
 });
