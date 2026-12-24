@@ -142,6 +142,20 @@ export default function RunPage({ isTrialMode = false }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {!isTrialMode && user && hasPermission('feedback:submit') && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setActiveTab('feedback')}
+            >
+              <MessageSquare size={14} />{' '}
+              {user.role === 'REVIEWER'
+                ? 'Submit Technical Review'
+                : user.role === 'HIRING_MANAGER'
+                  ? 'Submit HR Review'
+                  : 'Team Reviews'}
+            </Button>
+          )}
           {canShortlist && (
             <>
               <Button variant="outline" size="sm" disabled={run?.status !== 'completed' || (hold && !run?.securityReview)} onClick={() => handleShortlistDecision('approved')}>
