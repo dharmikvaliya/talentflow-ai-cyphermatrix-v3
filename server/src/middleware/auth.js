@@ -212,6 +212,10 @@ export function canAccessJob(user, job) {
 
   // If job has explicit assignments, enforce them; if recruiter created it or is assigned, allow
   if (isAssignedOnJob || isAssignedOnUser || isCreator) return true;
+  // HIRING_MANAGER and REVIEWER see their organization's jobs unless scoped to specific assignedJobIds
+  if ((user.role === ROLES.HIRING_MANAGER || user.role === ROLES.REVIEWER) && (!user.assignedJobIds || user.assignedJobIds.length === 0)) {
+    return true;
+  }
   // Recruiters can also view open unassigned org jobs unless restricted
   if (user.role === ROLES.RECRUITER && (!job.assignedUserIds || job.assignedUserIds.length === 0)) {
     return true;
