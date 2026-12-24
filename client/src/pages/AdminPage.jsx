@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   listAdminUsers,
+  listJobs,
   createAdminUser,
   updateAdminUser,
   approveAdminUser,
@@ -23,6 +24,7 @@ export default function AdminPage({ section = 'users' }) {
   const [successMsg, setSuccessMsg] = useState(null);
 
   const [users, setUsers] = useState([]);
+  const [jobs, setJobs] = useState([]);
   const [rolesData, setRolesData] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
   const [monitoring, setMonitoring] = useState(null);
@@ -41,8 +43,9 @@ export default function AdminPage({ section = 'users' }) {
     setSuccessMsg(null);
     try {
       if (section === 'users') {
-        const res = await listAdminUsers();
-        setUsers(res.users || []);
+        const [usersRes, jobsRes] = await Promise.all([listAdminUsers(), listJobs()]);
+        setUsers(usersRes.users || []);
+        setJobs(jobsRes.jobs || []);
       } else if (section === 'roles') {
         const res = await getRolesMatrix();
         setRolesData(res);
@@ -230,12 +233,22 @@ export default function AdminPage({ section = 'users' }) {
                     <th>Name</th>
                     <th>Email</th>
                     <th>Role</th>
+                    <th>Assigned Jobs</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u) => (
+                  {users.map((u) => {
+                    const needsJobAssignment = u.role === 'HIRING_MANAGER' || u.role === 'REVIEWER';
+                    const assignedIds = Array.isArray(u.assignedJobIds) ? u.assignedJobIds : [];
+                    const toggleJob = (jobId) => {
+                      const next = assignedIds.includes(jobId)
+                        ? assignedIds.filter((id) => id !== jobId)
+                        : [...assignedIds, jobId];
+                      handleUpdateUser(u.id, { assignedJobIds: next });
+                    };
+                    return (
                     <tr key={u.id}>
                       <td style={{ fontWeight: 600 }}>{u.name}</td>
                       <td>{u.email}</td>
@@ -252,6 +265,29 @@ export default function AdminPage({ section = 'users' }) {
                           <option value="HIRING_MANAGER">HIRING_MANAGER</option>
                           <option value="REVIEWER">REVIEWER</option>
                         </select>
+                      </td>
+                      <td>
+                        {!needsJobAssignment ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>All org jobs</span>
+                        ) : jobs.length === 0 ? (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>No jobs yet</span>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '220px' }}>
+                            {jobs.map((job) => (
+                              <label
+                                key={job._id}
+                                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', cursor: 'pointer' }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={assignedIds.includes(job._id)}
+                                  onChange={() => toggleJob(job._id)}
+                                />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.title}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <StatusBadge
@@ -296,7 +332,8 @@ export default function AdminPage({ section = 'users' }) {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

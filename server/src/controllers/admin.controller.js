@@ -182,6 +182,9 @@ async function applyApprovalDecision(req, res, next, status) {
     if (req.body?.role && Object.values(ROLES).includes(req.body.role)) {
       targetUser.role = req.body.role;
     }
+    if (Array.isArray(req.body?.assignedJobIds)) {
+      targetUser.assignedJobIds = req.body.assignedJobIds;
+    }
 
     if (mongoose.connection.readyState === 1 && typeof targetUser.save === 'function') {
       await targetUser.save();
