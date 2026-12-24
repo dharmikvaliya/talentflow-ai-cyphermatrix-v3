@@ -96,6 +96,7 @@ export const getWorkflowRunsHistory = () => api.get('/runs');
 // Feedback & Scorecards
 export const listFeedbackByRun = (runId) => api.get(`/feedback/run/${runId}`);
 export const submitFeedback = (payload) => api.post('/feedback', payload);
+export const updateFeedback = (id, payload) => api.patch(`/feedback/${id}`, payload);
 
 // Providers & Health
 export const getHealthStatus = () => api.get('/health');
@@ -115,6 +116,7 @@ export const approveAdminUser = (id) => api.post(`/admin/users/${id}/approve`);
 export const rejectAdminUser = (id) => api.post(`/admin/users/${id}/reject`);
 export const getRolesMatrix = () => api.get('/admin/roles');
 export const getAuditLogs = () => api.get('/admin/audit-logs');
+export const listAdminFeedbacks = () => api.get('/admin/feedbacks');
 export const getSystemMonitoring = () => api.get('/admin/monitoring');
 export const getTrialSettings = () => api.get('/admin/trial-settings');
 export const updateTrialSettings = (payload) => api.patch('/admin/trial-settings', payload);

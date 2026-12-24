@@ -108,7 +108,7 @@ export default function RunPage({ isTrialMode = false }) {
     { key: 'education', label: `Education (${parserOutput?.education?.length || 0})`, icon: <GraduationCap size={15} /> },
     { key: 'integrity', label: 'Resume Integrity', icon: <Shield size={15} /> },
     { key: 'questions', label: 'Interview Questions', icon: <HelpCircle size={15} /> },
-    { key: 'feedback', label: 'Recruiter Feedback', icon: <MessageSquare size={15} /> },
+    { key: 'feedback', label: 'Team Reviews', icon: <MessageSquare size={15} /> },
     { key: 'execution', label: 'Execution Details', icon: <Layers size={15} /> },
     { key: 'finalReport', label: 'Final Report', icon: <FileCheck2 size={15} /> }
   ];
@@ -329,7 +329,7 @@ export default function RunPage({ isTrialMode = false }) {
       {activeTab === 'questions' && <QuestionsTab questions={questionsOutput} />}
 
       {activeTab === 'feedback' && (
-        <FeedbackTab runId={id} isTrial={isTrialMode} onFeedbackSubmitted={fetchRun} />
+        <FeedbackTab runId={id} isTrial={isTrialMode} isHoldActive={Boolean(hold && !run?.securityReview)} onFeedbackSubmitted={fetchRun} />
       )}
 
       {activeTab === 'execution' && <AgentTraceTab stages={run?.stages || []} />}

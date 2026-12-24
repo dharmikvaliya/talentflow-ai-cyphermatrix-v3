@@ -343,4 +343,103 @@ describe('TalentFlow AI V3: RBAC & Server-Side Authorization Security Suite', ()
     expect(rejectedLogin.status).toBe(403);
     expect((await rejectedLogin.json()).error.code).toBe('ACCOUNT_REJECTED');
   });
+
+  it('8. differentiates TECHNICAL_REVIEW vs HR_REVIEW stages, allows author edit, and lists team reviews for ADMIN', async () => {
+    const bootRes = await fetch(`${baseUrl}/api/auth/bootstrap-admin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Stage Admin',
+        email: 'admin@stages.com',
+        password: 'password123',
+        organizationId: 'org_stages',
+        bootstrapSecret: 'integration-only-secret'
+      })
+    });
+    const { token: adminToken } = await bootRes.json();
+
+    await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ name: 'Tech Guy', email: 'tech@stages.com', password: 'password123', role: 'REVIEWER' })
+    });
+    const revLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'tech@stages.com', password: 'password123' })
+    });
+    const { token: revToken } = await revLogin.json();
+
+    await fetch(`${baseUrl}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ name: 'HR Manager', email: 'hr@stages.com', password: 'password123', role: 'HIRING_MANAGER' })
+    });
+    const hrLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'hr@stages.com', password: 'password123' })
+    });
+    const { token: hrToken } = await hrLogin.json();
+
+    memoryJobs.set('stage-job', { _id: 'stage-job', organizationId: 'org_stages', assignedUserIds: [] });
+    const run = await initializeWorkflowRun({
+      candidateId: 'cand_stage_1', jobId: 'stage-job', organizationId: 'org_stages',
+      jobDescription: 'Senior Engineer role requiring Node.js and React.'
+    });
+
+    const techFbRes = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${revToken}` },
+      body: JSON.stringify({
+        runId: run._id.toString(),
+        rating: 4,
+        decision: 'further_review',
+        criteriaRatings: { technicalDepth: 4, codeQuality: 5, problemSolving: 4 },
+        comments: 'Solid architecture and test coverage.'
+      })
+    });
+    expect(techFbRes.status).toBe(201);
+    const { feedback: techFb } = await techFbRes.json();
+    expect(techFb.reviewStage).toBe('TECHNICAL_REVIEW');
+
+    // Author can edit their own review
+    const editRes = await fetch(`${baseUrl}/api/feedback/${techFb._id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${revToken}` },
+      body: JSON.stringify({ rating: 5, comments: 'Updated after deeper GitHub code review.' })
+    });
+    expect(editRes.status).toBe(200);
+    expect((await editRes.json()).feedback.rating).toBe(5);
+
+    // HR cannot edit Tech Reviewer's review (403)
+    const forbiddenEdit = await fetch(`${baseUrl}/api/feedback/${techFb._id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hrToken}` },
+      body: JSON.stringify({ rating: 1 })
+    });
+    expect(forbiddenEdit.status).toBe(403);
+
+    // HR submits HR_REVIEW
+    const hrFbRes = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hrToken}` },
+      body: JSON.stringify({
+        runId: run._id.toString(),
+        rating: 5,
+        decision: 'further_review',
+        criteriaRatings: { communicationFit: 5, roleAlignment: 5, overallReadiness: 4 },
+        comments: 'Strong communication and culture alignment.'
+      })
+    });
+    expect(hrFbRes.status).toBe(201);
+    expect((await hrFbRes.json()).feedback.reviewStage).toBe('HR_REVIEW');
+
+    // Admin can see both reviews via GET /api/admin/feedbacks
+    const adminFbRes = await fetch(`${baseUrl}/api/admin/feedbacks`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    expect(adminFbRes.status).toBe(200);
+    const { feedbacks } = await adminFbRes.json();
+    expect(feedbacks.some(f => f.reviewStage === 'TECHNICAL_REVIEW')).toBe(true);
+    expect(feedbacks.some(f => f.reviewStage === 'HR_REVIEW')).toBe(true);
+  });
 });

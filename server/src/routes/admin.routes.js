@@ -9,6 +9,7 @@ import {
   rejectUser,
   getRolesMatrix,
   getAuditLogs,
+  listAllFeedbacks,
   getSystemMonitoring,
   getTrialSettings,
   updateTrialSettings
@@ -26,6 +27,7 @@ router.post('/users/:id/approve', approveUser);
 router.post('/users/:id/reject', rejectUser);
 router.get('/roles', getRolesMatrix);
 router.get('/audit-logs', getAuditLogs);
+router.get('/feedbacks', listAllFeedbacks);
 router.get('/monitoring', getSystemMonitoring);
 router.get('/trial-settings', getTrialSettings);
 router.patch('/trial-settings', updateTrialSettings);

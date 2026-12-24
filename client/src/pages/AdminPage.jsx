@@ -8,6 +8,7 @@ import {
   rejectAdminUser,
   getRolesMatrix,
   getAuditLogs,
+  listAdminFeedbacks,
   getSystemMonitoring,
   getTrialSettings,
   updateTrialSettings,
@@ -25,6 +26,7 @@ export default function AdminPage({ section = 'users' }) {
 
   const [users, setUsers] = useState([]);
   const [jobs, setJobs] = useState([]);
+  const [adminFeedbacks, setAdminFeedbacks] = useState([]);
   const [rolesData, setRolesData] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
   const [monitoring, setMonitoring] = useState(null);
@@ -43,15 +45,17 @@ export default function AdminPage({ section = 'users' }) {
     setSuccessMsg(null);
     try {
       if (section === 'users') {
-        const [usersRes, jobsRes] = await Promise.all([listAdminUsers(), listJobs()]);
+        const [usersRes, jobsRes, fbRes] = await Promise.all([listAdminUsers(), listJobs(), listAdminFeedbacks()]);
         setUsers(usersRes.users || []);
         setJobs(jobsRes.jobs || []);
+        setAdminFeedbacks(fbRes.feedbacks || []);
       } else if (section === 'roles') {
         const res = await getRolesMatrix();
         setRolesData(res);
       } else if (section === 'audit-logs') {
-        const res = await getAuditLogs();
-        setAuditLogs(res.logs || []);
+        const [logsRes, fbRes] = await Promise.all([getAuditLogs(), listAdminFeedbacks()]);
+        setAuditLogs(logsRes.logs || []);
+        setAdminFeedbacks(fbRes.feedbacks || []);
       } else if (section === 'monitoring') {
         const res = await getSystemMonitoring();
         setMonitoring(res.monitoring);
@@ -272,21 +276,35 @@ export default function AdminPage({ section = 'users' }) {
                         ) : jobs.length === 0 ? (
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>No jobs yet</span>
                         ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '220px' }}>
-                            {jobs.map((job) => (
-                              <label
-                                key={job._id}
-                                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', cursor: 'pointer' }}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={assignedIds.includes(job._id)}
-                                  onChange={() => toggleJob(job._id)}
-                                />
-                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.title}</span>
-                              </label>
-                            ))}
-                          </div>
+                          <details style={{ maxWidth: '230px' }}>
+                            <summary style={{ fontSize: '0.75rem', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600 }}>
+                              {assignedIds.length === 0 ? 'All org jobs (default)' : `${assignedIds.length} job(s) assigned`}
+                            </summary>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '6px', padding: '6px', background: 'var(--bg-page)', borderRadius: '6px', border: '1px solid var(--border)' }}>
+                              {jobs.map((job) => (
+                                <label
+                                  key={job._id}
+                                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', cursor: 'pointer' }}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={assignedIds.includes(job._id)}
+                                    onChange={() => toggleJob(job._id)}
+                                  />
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.title}</span>
+                                </label>
+                              ))}
+                              {assignedIds.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateUser(u.id, { assignedJobIds: [] })}
+                                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.72rem', textAlign: 'left', cursor: 'pointer', padding: '2px 0' }}
+                                >
+                                  Reset to all org jobs
+                                </button>
+                              )}
+                            </div>
+                          </details>
                         )}
                       </td>
                       <td>
@@ -337,6 +355,50 @@ export default function AdminPage({ section = 'users' }) {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 0 }}>
+            <div className="card-header" style={{ padding: '16px 20px', marginBottom: 0 }}>
+              <h2 className="card-title">Submitted Team Reviews (Recruiter / Tech Reviewer / HR)</h2>
+              <StatusBadge status="primary" label={`${adminFeedbacks.length} Reviews`} />
+            </div>
+            {adminFeedbacks.length === 0 ? (
+              <div style={{ padding: '16px 20px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+                No team reviews submitted yet.
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="custom-table">
+                  <thead>
+                    <tr>
+                      <th>Reviewer</th>
+                      <th>Role &amp; Stage</th>
+                      <th>Rating</th>
+                      <th>Decision</th>
+                      <th>Run ID</th>
+                      <th>Comments</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {adminFeedbacks.map((fb) => (
+                      <tr key={fb._id}>
+                        <td style={{ fontWeight: 600 }}>{fb.reviewerName}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                            <StatusBadge status="primary" label={fb.reviewerRole} />
+                            {fb.reviewStage && <StatusBadge status="info" label={fb.reviewStage} />}
+                          </div>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{fb.rating}/5</td>
+                        <td><StatusBadge status={fb.decision} /></td>
+                        <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{fb.runId ? fb.runId.slice(-6) : '—'}</td>
+                        <td style={{ maxWidth: '280px', fontSize: '0.8125rem' }}>{fb.comments}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}

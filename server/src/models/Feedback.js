@@ -34,11 +34,20 @@ const feedbackSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  reviewStage: {
+    type: String,
+    enum: ['RECRUITER_SCREEN', 'TECHNICAL_REVIEW', 'HR_REVIEW', 'ADMIN_REVIEW'],
+    default: 'RECRUITER_SCREEN'
+  },
   rating: {
     type: Number,
     min: 1,
     max: 5,
     required: true
+  },
+  criteriaRatings: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
   },
   decision: {
     type: String,

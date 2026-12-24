@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import AuditLog from '../models/AuditLog.js';
+import Feedback from '../models/Feedback.js';
 import WorkflowRun from '../models/WorkflowRun.js';
 import { ROLES, ROLE_PERMISSIONS } from '../config/permissions.js';
 import {
@@ -8,6 +9,7 @@ import {
   findUserByEmail,
   findUserById,
   memoryUsers,
+  memoryFeedbacks,
   memoryAuditLogs,
   recordAuditLog
 } from '../middleware/auth.js';
@@ -323,6 +325,24 @@ export async function updateTrialSettings(req, res, next) {
         maxTrialRunsPerIp: parseInt(process.env.TRIAL_MAX_RUNS_PER_IP || '5', 10)
       }
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAllFeedbacks(req, res, next) {
+  try {
+    const orgId = req.user.organizationId || 'org_default';
+    let feedbacks = [];
+    if (mongoose.connection.readyState === 1) {
+      feedbacks = await Feedback.find({ organizationId: orgId }).sort({ createdAt: -1 }).limit(100);
+    } else {
+      feedbacks = Array.from(memoryFeedbacks.values())
+        .filter((f) => (f.organizationId || 'org_default') === orgId)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 100);
+    }
+    return res.json({ feedbacks });
   } catch (err) {
     next(err);
   }
