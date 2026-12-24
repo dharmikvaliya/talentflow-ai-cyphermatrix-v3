@@ -22,7 +22,7 @@ export default function OverviewPage() {
     });
   }, []);
 
-  if (loading) return <LoadingState message="Loading workspace overview..." />;
+  if (loading) return <LoadingState variant="skeleton" message="Loading workspace overview..." />;
 
   const completedRuns = runs.filter((r) => r.status === 'completed');
   const shortlistedCount = runs.filter((r) => r.shortlistStatus === 'shortlisted').length;

@@ -1,7 +1,7 @@
 # TalentFlow AI V3 — Enterprise Multi-Agent Recruitment Automation Pipeline
 ## Parallel DAG Architecture, Multi-Tenant Database Isolation, Adversarial Prompt-Injection Defense & Recruiter Trial Sandbox
 
-[![Test Suite](https://img.shields.io/badge/Tests-251%2F251%20Passing%20(33%20Suites)-success?style=for-the-badge&logo=vitest)](docs/product/V3_IMPLEMENTATION_REPORT.md)
+[![Test Suite](https://img.shields.io/badge/Tests-252%2F252%20Passing%20(33%20Suites)-success?style=for-the-badge&logo=vitest)](docs/product/V3_IMPLEMENTATION_REPORT.md)
 [![Architecture](https://img.shields.io/badge/Architecture-Parallel%20DAG%20Orchestrator-indigo?style=for-the-badge&logo=diagramsdotnet)](docs/architecture/DEPENDENCY_GRAPH_AND_DAG.md)
 [![Database Isolation](https://img.shields.io/badge/Database-talentflow__cyphermatrix__v3-teal?style=for-the-badge&logo=mongodb)](docs/architecture/DATABASE_MODELS_AND_ISOLATION.md)
 [![Security Hardened](https://img.shields.io/badge/Security-Nonced%20Boundaries%20%2B%20Veto%20Guardrail-red?style=for-the-badge&logo=shield)](docs/security/PROMPT_INJECTION_DEFENSE.md)
@@ -158,7 +158,7 @@ Run these commands from the repository root (`talentflow-ai-cyphermatrix-v3/`):
 ```bash
 npm --prefix server test
 ```
-*Expected Result: 33 test files passed, 251 tests passed (100% pass rate).*  
+*Expected Result: 33 test files passed, 252 tests passed (100% pass rate).*  
 *(Note: [docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md](docs/testing/BENCHMARK_AND_VERIFICATION_REPORT.md) records an earlier 30-file / 226-test milestone; [docs/product/V3_IMPLEMENTATION_REPORT.md](docs/product/V3_IMPLEMENTATION_REPORT.md) and the suite above reflect the current codebase.)*
 
 ### Verify Database Isolation
@@ -183,6 +183,10 @@ npm run build
 
 ## 7. Documentation & Deployment
 
+- **Current Work & Status:** [docs/CURRENT_WORK.md](docs/CURRENT_WORK.md)
+- **UX Enhancements Report:** [docs/UX_ENHANCEMENTS.md](docs/UX_ENHANCEMENTS.md)
+- **Internship Progress Report:** [docs/INTERNSHIP_PROGRESS_REPORT.md](docs/INTERNSHIP_PROGRESS_REPORT.md)
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
 - **Complete V3 Implementation Report:** [docs/product/V3_IMPLEMENTATION_REPORT.md](docs/product/V3_IMPLEMENTATION_REPORT.md)
 - **Evaluator Manual (Aush Sir):** [docs/product/AUSH_SIR_EVALUATION_GUIDE.md](docs/product/AUSH_SIR_EVALUATION_GUIDE.md)
 - **Short Summary for Evaluator:** [docs/product/AUSH_SIR_SHORT_SUMMARY.md](docs/product/AUSH_SIR_SHORT_SUMMARY.md)

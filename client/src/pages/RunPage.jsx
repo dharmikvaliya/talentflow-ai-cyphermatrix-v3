@@ -23,7 +23,7 @@ import RecommendationTab from '../components/RecommendationTab';
 import AgentTraceTab from '../components/AgentTraceTab';
 import FeedbackTab from '../components/FeedbackTab';
 import FinalReportTab from '../components/FinalReportTab';
-import { Button, StatusBadge, MetricCard, LoadingState, ErrorState, EmptyState } from '../components/ui';
+import { Button, StatusBadge, MetricCard, LoadingState, ErrorState, EmptyState, ConfirmDialog } from '../components/ui';
 
 export default function RunPage({ isTrialMode = false }) {
   const { id } = useParams();
@@ -36,6 +36,7 @@ export default function RunPage({ isTrialMode = false }) {
   const [addingNote, setAddingNote] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [showPipeline, setShowPipeline] = useState(true);
+  const [confirmReject, setConfirmReject] = useState(false);
 
   const fetchRun = useCallback(async () => {
     try {
@@ -164,7 +165,7 @@ export default function RunPage({ isTrialMode = false }) {
               <Button variant="outline" size="sm" onClick={() => handleShortlistDecision('escalated')}>
                 Further Review
               </Button>
-              <Button variant="danger-outline" size="sm" onClick={() => handleShortlistDecision('rejected')}>
+              <Button variant="danger-outline" size="sm" onClick={() => setConfirmReject(true)}>
                 Reject
               </Button>
             </>
@@ -413,6 +414,18 @@ export default function RunPage({ isTrialMode = false }) {
       {activeTab === 'finalReport' && (
         <FinalReportTab report={finalReportOutput} runId={id} canExport={canExport} isTrial={isTrialMode} />
       )}
+
+      <ConfirmDialog
+        open={confirmReject}
+        title="Reject Candidate"
+        message={`Are you sure you want to mark ${candidateName} as rejected?`}
+        confirmLabel="Reject Candidate"
+        onCancel={() => setConfirmReject(false)}
+        onConfirm={() => {
+          setConfirmReject(false);
+          handleShortlistDecision('rejected');
+        }}
+      />
     </div>
   );
 

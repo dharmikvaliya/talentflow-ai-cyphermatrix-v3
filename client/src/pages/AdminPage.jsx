@@ -15,7 +15,7 @@ import {
   getAvailableProviders,
   updateActiveProvider
 } from '../services/api';
-import { Button, StatusBadge, MetricCard, LoadingState, ErrorState, EmptyState } from '../components/ui';
+import { Button, StatusBadge, MetricCard, LoadingState, ErrorState, EmptyState, ConfirmDialog } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
 export default function AdminPage({ section = 'users' }) {
@@ -38,6 +38,7 @@ export default function AdminPage({ section = 'users' }) {
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState('RECRUITER');
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const loadSection = async () => {
     setLoading(true);
@@ -82,7 +83,7 @@ export default function AdminPage({ section = 'users' }) {
     return <ErrorState message="Access denied: Administrator privileges are required to view this page." />;
   }
 
-  if (loading) return <LoadingState message="Loading administration panel..." />;
+  if (loading) return <LoadingState variant="skeleton" message="Loading administration panel..." />;
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
@@ -200,7 +201,7 @@ export default function AdminPage({ section = 'users' }) {
                             <Button size="sm" onClick={() => handleApproveUser(u.id)}>
                               Approve
                             </Button>
-                            <Button variant="outline" size="sm" onClick={() => handleRejectUser(u.id)}>
+                            <Button variant="outline" size="sm" onClick={() => setConfirmAction({ type: 'reject', user: u })}>
                               Reject
                             </Button>
                           </td>
@@ -335,7 +336,7 @@ export default function AdminPage({ section = 'users' }) {
                             <Button size="sm" onClick={() => handleApproveUser(u.id)}>
                               Approve
                             </Button>
-                            <Button variant="outline" size="sm" onClick={() => handleRejectUser(u.id)}>
+                            <Button variant="outline" size="sm" onClick={() => setConfirmAction({ type: 'reject', user: u })}>
                               Reject
                             </Button>
                           </>
@@ -343,7 +344,13 @@ export default function AdminPage({ section = 'users' }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleUpdateUser(u.id, { isActive: !u.isActive })}
+                            onClick={() => {
+                              if (u.isActive) {
+                                setConfirmAction({ type: 'deactivate', user: u });
+                              } else {
+                                handleUpdateUser(u.id, { isActive: true });
+                              }
+                            }}
                           >
                             {u.isActive ? 'Deactivate' : 'Activate'}
                           </Button>
@@ -541,6 +548,25 @@ export default function AdminPage({ section = 'users' }) {
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.type === 'reject' ? 'Reject Registration' : 'Deactivate User'}
+        message={
+          confirmAction?.type === 'reject'
+            ? `Reject registration for ${confirmAction?.user?.name} (${confirmAction?.user?.email})? They will not be able to sign in.`
+            : `Deactivate ${confirmAction?.user?.name} (${confirmAction?.user?.email})? They will lose access until reactivated.`
+        }
+        confirmLabel={confirmAction?.type === 'reject' ? 'Reject User' : 'Deactivate'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const act = confirmAction;
+          setConfirmAction(null);
+          if (!act) return;
+          if (act.type === 'reject') handleRejectUser(act.user.id);
+          else handleUpdateUser(act.user.id, { isActive: false });
+        }}
+      />
     </div>
   );
 }

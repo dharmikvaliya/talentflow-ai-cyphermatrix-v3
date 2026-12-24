@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Briefcase, Plus, MapPin, Building2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Briefcase, Plus, MapPin, Building2, Search } from 'lucide-react';
 import { listJobs, createJob, updateJob } from '../services/api';
 import { Button, StatusBadge, LoadingState, EmptyState, ErrorState } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -9,7 +9,10 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('Engineering');
@@ -34,11 +37,13 @@ export default function JobsPage() {
     e.preventDefault();
     setSaving(true);
     setError(null);
+    setSuccessMsg(null);
     try {
       await createJob({ title, department, location, employmentType, description });
       setTitle('');
       setDescription('');
       setShowCreate(false);
+      setSuccessMsg('Job requisition created successfully.');
       load();
     } catch (err) {
       setError(err.message || 'Failed to create job.');
@@ -48,15 +53,27 @@ export default function JobsPage() {
   };
 
   const handleStatusChange = async (jobId, newStatus) => {
+    setError(null);
+    setSuccessMsg(null);
     try {
       await updateJob(jobId, { status: newStatus });
+      setSuccessMsg(`Job status updated to "${newStatus}".`);
       load();
     } catch (err) {
       setError(err.message || 'Failed to update job status.');
     }
   };
 
-  if (loading) return <LoadingState message="Loading job requisitions..." />;
+  const filteredJobs = useMemo(() => {
+    return jobs.filter((j) => {
+      const text = `${j.title || ''} ${j.department || ''} ${j.location || ''}`.toLowerCase();
+      const matchesSearch = !search || text.includes(search.toLowerCase());
+      const matchesStatus = statusFilter === 'all' || j.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [jobs, search, statusFilter]);
+
+  if (loading) return <LoadingState variant="skeleton" message="Loading job requisitions..." />;
 
   return (
     <div>
@@ -76,6 +93,36 @@ export default function JobsPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {successMsg && <div className="alert alert-info" role="status">{successMsg}</div>}
+
+      {jobs.length > 0 && (
+        <div className="card" style={{ padding: '14px 16px', marginBottom: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+            <div style={{ position: 'relative' }}>
+              <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--text-muted)' }} />
+              <input
+                type="search"
+                className="form-input"
+                style={{ paddingLeft: '34px' }}
+                placeholder="Search title, department, location..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Search jobs"
+              />
+            </div>
+            <select
+              className="form-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter jobs by status"
+            >
+              <option value="all">All Statuses</option>
+              <option value="open">Open</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+        </div>
+      )}
 
       {showCreate && (
         <form onSubmit={handleCreate} className="card">
@@ -126,11 +173,12 @@ export default function JobsPage() {
         </form>
       )}
 
-      {jobs.length === 0 ? (
+      {filteredJobs.length === 0 ? (
         <EmptyState
-          title="No job requisitions found"
-          description="Create a job requisition so recruiters can select it during the resume analysis workflow."
+          title={jobs.length === 0 ? 'No job requisitions found' : 'No matching job requisitions'}
+          description={jobs.length === 0 ? 'Create a job requisition so recruiters can select it during the resume analysis workflow.' : 'Adjust your search or status filter.'}
           icon={<Briefcase size={20} />}
+          action={jobs.length > 0 ? <Button variant="outline" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Reset Filters</Button> : null}
         />
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -147,7 +195,7 @@ export default function JobsPage() {
                 </tr>
               </thead>
               <tbody>
-                {jobs.map((job) => (
+                {filteredJobs.map((job) => (
                   <tr key={job._id}>
                     <td style={{ fontWeight: 600 }}>{job.title}</td>
                     <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)' }}><Building2 size={14} /> {job.department}</span></td>

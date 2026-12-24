@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Users } from 'lucide-react';
 import { getWorkflowRunsHistory, updateRunReview } from '../services/api';
-import { StatusBadge, LoadingState, EmptyState, ErrorState } from '../components/ui';
+import { Button, StatusBadge, LoadingState, EmptyState, ErrorState, ConfirmDialog } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 
 export default function CandidatesPage() {
@@ -10,9 +10,12 @@ export default function CandidatesPage() {
   const [runs, setRuns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [stageFilter, setStageFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
+  const [confirmReject, setConfirmReject] = useState(null);
 
   const loadRuns = () => {
     setLoading(true);
@@ -26,7 +29,9 @@ export default function CandidatesPage() {
     loadRuns();
   }, []);
 
-  const handleStageUpdate = async (runId, decision) => {
+  const executeStageUpdate = async (runId, decision) => {
+    setError(null);
+    setSuccessMsg(null);
     try {
       const mapDecision = {
         shortlisted: 'approved',
@@ -34,21 +39,54 @@ export default function CandidatesPage() {
         rejected: 'rejected'
       };
       await updateRunReview(runId, mapDecision[decision] || decision, '');
+      setSuccessMsg(`Candidate stage updated to "${decision.replace(/_/g, ' ')}".`);
       loadRuns();
     } catch (err) {
       setError(err.message || 'Failed to update shortlist status.');
     }
   };
 
-  if (loading) return <LoadingState message="Loading candidate pipeline..." />;
+  const handleStageUpdate = (runId, decision, candidateName) => {
+    if (decision === 'rejected') {
+      setConfirmReject({ runId, candidateName });
+      return;
+    }
+    executeStageUpdate(runId, decision);
+  };
 
-  const filtered = runs.filter((run) => {
-    const name = (run.finalReport?.candidateSummary?.name || run.candidateId?.fileName || '').toLowerCase();
-    const matchesSearch = !search || name.includes(search.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || run.status === statusFilter;
-    const matchesStage = stageFilter === 'all' || (run.shortlistStatus || 'new') === stageFilter;
-    return matchesSearch && matchesStatus && matchesStage;
-  });
+  const filtered = useMemo(() => {
+    const matching = runs.filter((run) => {
+      const name = (run.finalReport?.candidateSummary?.name || run.candidateId?.fileName || '').toLowerCase();
+      const matchesSearch = !search || name.includes(search.toLowerCase());
+      const matchesStatus = statusFilter === 'all' || run.status === statusFilter;
+      const matchesStage = stageFilter === 'all' || (run.shortlistStatus || 'new') === stageFilter;
+      return matchesSearch && matchesStatus && matchesStage;
+    });
+
+    return [...matching].sort((a, b) => {
+      if (sortBy === 'score_desc') {
+        return (b.finalReport?.scoreAndBreakdown?.totalScore ?? -1) - (a.finalReport?.scoreAndBreakdown?.totalScore ?? -1);
+      }
+      if (sortBy === 'score_asc') {
+        return (a.finalReport?.scoreAndBreakdown?.totalScore ?? 999) - (b.finalReport?.scoreAndBreakdown?.totalScore ?? 999);
+      }
+      if (sortBy === 'name_asc') {
+        const na = (a.finalReport?.candidateSummary?.name || a.candidateId?.fileName || '').toLowerCase();
+        const nb = (b.finalReport?.candidateSummary?.name || b.candidateId?.fileName || '').toLowerCase();
+        return na.localeCompare(nb);
+      }
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
+  }, [runs, search, statusFilter, stageFilter, sortBy]);
+
+  if (loading) return <LoadingState variant="skeleton" message="Loading candidate pipeline..." />;
+
+  const hasActiveFilters = Boolean(search || statusFilter !== 'all' || stageFilter !== 'all');
+  const resetFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+    setStageFilter('all');
+  };
 
   return (
     <div>
@@ -67,10 +105,11 @@ export default function CandidatesPage() {
       </div>
 
       {error && <ErrorState message={error} />}
+      {successMsg && <div className="alert alert-info" role="status">{successMsg}</div>}
 
-      {/* Search & Filters */}
+      {/* Search, Filters & Sort */}
       <div className="card" style={{ padding: '14px 16px', marginBottom: '16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
           <div style={{ position: 'relative' }}>
             <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--text-muted)' }} />
             <input
@@ -108,6 +147,30 @@ export default function CandidatesPage() {
             <option value="further_review">Further Review</option>
             <option value="rejected">Rejected</option>
           </select>
+
+          <select
+            className="form-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort candidates"
+          >
+            <option value="newest">Sort: Newest First</option>
+            <option value="score_desc">Sort: Highest Score</option>
+            <option value="score_asc">Sort: Lowest Score</option>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+        <div style={{ marginTop: '10px', fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>Showing <strong>{filtered.length}</strong> of <strong>{runs.length}</strong> evaluations</span>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 600, cursor: 'pointer', fontSize: '0.75rem' }}
+            >
+              Reset filters
+            </button>
+          )}
         </div>
       </div>
 
@@ -116,6 +179,7 @@ export default function CandidatesPage() {
           title="No matching candidates"
           description="Adjust your search filters or upload a new resume to start an evaluation."
           icon={<Users size={20} />}
+          action={hasActiveFilters ? <Button variant="outline" size="sm" onClick={resetFilters}>Reset Filters</Button> : null}
         />
       ) : (
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -154,7 +218,7 @@ export default function CandidatesPage() {
                             className="form-select"
                             style={{ width: 'auto', padding: '4px 8px', fontSize: '0.8125rem' }}
                             value={run.shortlistStatus || 'new'}
-                            onChange={(e) => handleStageUpdate(run._id, e.target.value)}
+                            onChange={(e) => handleStageUpdate(run._id, e.target.value, name)}
                           >
                             <option value="new">New</option>
                             <option value="shortlisted" disabled={run.approvalHeld || run.status !== 'completed'}>Shortlisted</option>
@@ -181,6 +245,19 @@ export default function CandidatesPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmReject)}
+        title="Reject Candidate"
+        message={`Are you sure you want to mark "${confirmReject?.candidateName || 'this candidate'}" as rejected?`}
+        confirmLabel="Reject Candidate"
+        onCancel={() => setConfirmReject(null)}
+        onConfirm={() => {
+          const target = confirmReject;
+          setConfirmReject(null);
+          if (target) executeStageUpdate(target.runId, 'rejected');
+        }}
+      />
     </div>
   );
 }
