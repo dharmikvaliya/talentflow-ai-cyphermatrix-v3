@@ -61,16 +61,14 @@ export default function WorkspaceLayout({ children }) {
     { to: '/app/history', label: 'Reports & History', icon: <History size={17} />, show: hasPermission('candidate:view') }
   ].filter(i => i.show);
 
-  const adminNav = isAdmin
-    ? [
-        { to: '/app/admin/users', label: 'User Management', icon: <UserCog size={17} /> },
-        { to: '/app/admin/roles', label: 'Roles & Permissions', icon: <Shield size={17} /> },
-        { to: '/app/admin/providers', label: 'LLM Providers', icon: <Cpu size={17} /> },
-        { to: '/app/admin/trial', label: 'Trial Settings', icon: <Sliders size={17} /> },
-        { to: '/app/admin/monitoring', label: 'System Monitoring', icon: <Activity size={17} /> },
-        { to: '/app/admin/audit-logs', label: 'Audit Logs', icon: <FileText size={17} /> }
-      ]
-    : [];
+  const adminNav = [
+    { to: '/app/admin/users', label: 'User Management', icon: <UserCog size={17} />, show: hasPermission('admin:users') },
+    { to: '/app/admin/roles', label: 'Roles & Permissions', icon: <Shield size={17} />, show: hasPermission('admin:roles') },
+    { to: '/app/admin/providers', label: 'LLM Providers', icon: <Cpu size={17} />, show: hasPermission('admin:providers') },
+    { to: '/app/admin/trial', label: 'Trial Settings', icon: <Sliders size={17} />, show: hasPermission('admin:trial') },
+    { to: '/app/admin/monitoring', label: 'System Monitoring', icon: <Activity size={17} />, show: hasPermission('admin:monitoring') },
+    { to: '/app/admin/audit-logs', label: 'Audit Logs', icon: <FileText size={17} />, show: hasPermission('admin:audit_logs') }
+  ].filter(i => i.show);
 
   return (
     <div className="workspace-shell">

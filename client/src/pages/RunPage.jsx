@@ -12,7 +12,7 @@ import {
   Layers,
   FileCheck2
 } from 'lucide-react';
-import { getWorkflowRun, getTrialRun, retryWorkflowStage, clearReviewHold, updateRunReview } from '../services/api';
+import { getWorkflowRun, getTrialRun, retryWorkflowStage, clearReviewHold, updateRunReview, addCandidateNote } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import PipelineView from '../components/PipelineView';
 import SkillsTab from '../components/SkillsTab';
@@ -32,6 +32,8 @@ export default function RunPage({ isTrialMode = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reason, setReason] = useState('');
+  const [noteText, setNoteText] = useState('');
+  const [addingNote, setAddingNote] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
   const [showPipeline, setShowPipeline] = useState(true);
 
@@ -252,6 +254,66 @@ export default function RunPage({ isTrialMode = false }) {
 
           <EvaluationTab scoring={scoringOutput} />
           <RecommendationTab recommendation={recommendationOutput} score={scoringOutput?.totalScore} />
+
+          {!isTrialMode && (
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="card-header">
+                <h3 className="card-title">Candidate Notes</h3>
+                <StatusBadge status="primary" label={`${run?.candidateId?.notes?.length || 0} Notes`} />
+              </div>
+
+              {hasPermission('candidate:notes') && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const candId = run?.candidateId?._id || run?.candidateId;
+                    if (!candId || !noteText.trim()) return;
+                    setAddingNote(true);
+                    try {
+                      await addCandidateNote(candId, noteText.trim());
+                      setNoteText('');
+                      await fetchRun();
+                    } catch (err) {
+                      setError(err.message || 'Failed to add candidate note.');
+                    } finally {
+                      setAddingNote(false);
+                    }
+                  }}
+                  style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}
+                >
+                  <input
+                    className="form-input"
+                    style={{ flex: 1, minWidth: '220px' }}
+                    placeholder="Add an internal note about this candidate..."
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    required
+                  />
+                  <Button type="submit" size="sm" disabled={addingNote || !noteText.trim()}>
+                    {addingNote ? 'Saving...' : 'Add Note'}
+                  </Button>
+                </form>
+              )}
+
+              {!run?.candidateId?.notes?.length ? (
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', margin: 0 }}>
+                  No internal notes added yet.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {run.candidateId.notes.map((n, idx) => (
+                    <div key={idx} style={{ padding: '10px 12px', background: 'var(--bg-page)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                        <strong>{n.author || 'Team Member'}</strong>
+                        <span>{n.createdAt ? new Date(n.createdAt).toLocaleString() : ''}</span>
+                      </div>
+                      <p style={{ fontSize: '0.875rem', margin: 0, color: 'var(--text-main)' }}>{n.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
